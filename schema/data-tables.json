@@ -1,0 +1,29 @@
+{
+  "WorkSync Employees": {
+    "slack_user_id": "string", "employee_name": "string", "company_email": "string",
+    "department": "string", "role": "string", "active": "boolean"
+  },
+  "WorkSync LeaveRequests": {
+    "request_id": "string", "slack_user_id": "string", "employee_name": "string",
+    "request_type": "string", "start_date": "string", "end_date": "string", "leave_type": "string",
+    "reason": "string", "status": "string", "approver_slack_user_id": "string",
+    "created_at": "string", "approved_at": "string", "calendar_event_id": "string",
+    "sync_status": "string", "last_job_id": "number", "last_change_at": "string"
+  },
+  "WorkSync Activities": {
+    "activity_id": "string", "activity_type": "string", "title": "string", "description": "string",
+    "start_date": "string", "end_date": "string", "status": "string", "source_email_id": "string",
+    "calendar_event_id": "string", "sync_status": "string", "last_job_id": "number", "last_change_at": "string"
+  },
+  "WorkSync ProcessedEmails": {
+    "gmail_message_id": "string", "thread_id": "string", "classification": "string",
+    "processing_status": "string", "processed_at": "string"
+  },
+  "WorkSync Jobs": {
+    "job_key": "string", "source": "string", "command": "string", "actor": "string",
+    "payload": "string", "thread_id": "string", "state": "string", "attempts": "number", "notified": "number",
+    "stage": "number", "due_at": "string", "plan": "string", "outcome": "string",
+    "reference": "string", "decision_actor": "string", "calendar_event_id": "string",
+    "completed_at": "string", "last_error": "string"
+  }
+}

@@ -1,0 +1,90 @@
+{
+  "_metadata": {
+    "major_version": 1
+  },
+  "display_information": {
+    "name": "WorkSync",
+    "description": "Workplace requests and team activities"
+  },
+  "features": {
+    "bot_user": {
+      "display_name": "WorkSync",
+      "always_online": false
+    },
+    "app_home": {
+      "home_tab_enabled": false,
+      "messages_tab_enabled": true,
+      "messages_tab_read_only_enabled": true
+    },
+    "slash_commands": [
+      {
+        "command": "/leave",
+        "url": "__WORKSYNC_SLACK_REQUEST_URL__",
+        "description": "Submit a leave request",
+        "usage_hint": "YYYY-MM-DD YYYY-MM-DD | leave type | reason",
+        "should_escape": false
+      },
+      {
+        "command": "/wfh",
+        "url": "__WORKSYNC_SLACK_REQUEST_URL__",
+        "description": "Submit a work-from-home request",
+        "usage_hint": "YYYY-MM-DD YYYY-MM-DD | reason",
+        "should_escape": false
+      },
+      {
+        "command": "/leave-status",
+        "url": "__WORKSYNC_SLACK_REQUEST_URL__",
+        "description": "Check your requests",
+        "usage_hint": "[request ID]",
+        "should_escape": false
+      },
+      {
+        "command": "/team-calendar",
+        "url": "__WORKSYNC_SLACK_REQUEST_URL__",
+        "description": "Show upcoming team activities",
+        "should_escape": false
+      },
+      {
+        "command": "/holidays",
+        "url": "__WORKSYNC_SLACK_REQUEST_URL__",
+        "description": "Show upcoming company holidays",
+        "should_escape": false
+      },
+      {
+        "command": "/help",
+        "url": "__WORKSYNC_SLACK_REQUEST_URL__",
+        "description": "Show WorkSync commands",
+        "should_escape": false
+      },
+      {
+        "command": "/approve",
+        "url": "__WORKSYNC_SLACK_REQUEST_URL__",
+        "description": "Approve or manage a request as HR",
+        "usage_hint": "request ID [dates YYYY-MM-DD YYYY-MM-DD | cancel]",
+        "should_escape": false
+      },
+      {
+        "command": "/reject",
+        "url": "__WORKSYNC_SLACK_REQUEST_URL__",
+        "description": "Reject a request as HR",
+        "usage_hint": "request ID",
+        "should_escape": false
+      }
+    ]
+  },
+  "oauth_config": {
+    "scopes": {
+      "bot": [
+        "commands",
+        "chat:write",
+        "users:read",
+        "users:read.email"
+      ]
+    }
+  },
+  "settings": {
+    "org_deploy_enabled": false,
+    "socket_mode_enabled": false,
+    "token_rotation_enabled": false
+  }
+}

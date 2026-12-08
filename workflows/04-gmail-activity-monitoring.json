@@ -1,0 +1,366 @@
+{
+  "name": "WorkSync 04 · Gmail Activity Monitoring",
+  "active": false,
+  "nodes": [
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "event": "messageReceived",
+        "simple": true,
+        "maxResults": 10,
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "filters": {
+          "q": "{in:inbox in:sent} {subject:WorkSync subject:leave subject:WFH subject:holiday subject:event subject:announcement subject:\"working from home\" subject:\"work from home\"}",
+          "readStatus": "both"
+        }
+      },
+      "name": "Poll HR Gmail",
+      "type": "n8n-nodes-base.gmailTrigger",
+      "typeVersion": 1.4,
+      "id": "32a4741d-4174-4c19-a383-56f782a4e434",
+      "position": [
+        0,
+        0
+      ],
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "REPLACE_gmailOAuth2",
+          "name": "WorkSync HR Gmail"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "\nreturn $input.all().filter(({ json }) => /^[a-f0-9]{8,32}$/i.test(json.id ?? '')).map(({ json }) => ({\n  json: {\n    job_key: 'gmail:' + json.id, source: 'GMAIL', command: 'EMAIL', actor: '', payload: json.id,\n    thread_id: /^[a-f0-9]{8,32}$/i.test(json.threadId ?? '') ? json.threadId : '',\n    state: 'OPEN', attempts: 0, notified: 0,\n  },\n}));\n"
+      },
+      "name": "Extract Gmail delivery IDs",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "id": "b5d36477-b208-4a1f-ac20-75eda675eb73",
+      "position": [
+        240,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "row",
+        "operation": "insert",
+        "dataTableId": {
+          "__rl": true,
+          "value": "WorkSync Jobs",
+          "mode": "name"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": []
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "job_key": "={{ $json.job_key }}",
+            "source": "={{ $json.source }}",
+            "command": "={{ $json.command }}",
+            "actor": "={{ $json.actor }}",
+            "payload": "={{ $json.payload }}",
+            "state": "={{ $json.state }}",
+            "attempts": "={{ $json.attempts }}",
+            "notified": "={{ $json.notified }}",
+            "thread_id": "={{ $json.thread_id }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "job_key",
+              "displayName": "job_key",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "source",
+              "displayName": "source",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "command",
+              "displayName": "command",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "actor",
+              "displayName": "actor",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "payload",
+              "displayName": "payload",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "thread_id",
+              "displayName": "thread_id",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "state",
+              "displayName": "state",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "attempts",
+              "displayName": "attempts",
+              "type": "number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "notified",
+              "displayName": "notified",
+              "type": "number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "stage",
+              "displayName": "stage",
+              "type": "number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "due_at",
+              "displayName": "due_at",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "plan",
+              "displayName": "plan",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "outcome",
+              "displayName": "outcome",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "reference",
+              "displayName": "reference",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "decision_actor",
+              "displayName": "decision_actor",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "calendar_event_id",
+              "displayName": "calendar_event_id",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "completed_at",
+              "displayName": "completed_at",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "last_error",
+              "displayName": "last_error",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "name": "Enqueue Gmail jobs",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "id": "2a86ed39-2217-4973-a4a0-b8fa4c66b5e9",
+      "position": [
+        480,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "name": "From request worker",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "id": "ecfd9a17-7e43-43ee-adf2-e45878d35dee",
+      "position": [
+        720,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "resource": "message",
+        "operation": "get",
+        "messageId": "={{ $json.gmail_message_id }}",
+        "simple": false,
+        "options": {
+          "downloadAttachments": false
+        }
+      },
+      "name": "Read Gmail message",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "id": "7f592bda-7904-4b1f-a8df-336279030897",
+      "position": [
+        960,
+        0
+      ],
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "REPLACE_gmailOAuth2",
+          "name": "WorkSync HR Gmail"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const { createHmac, timingSafeEqual } = require('crypto');\nconst input = $input.first().json;\nconst requestedId = $('From request worker').first().json.gmail_message_id;\nif (input.id !== requestedId) throw new Error('GMAIL_MESSAGE_MISMATCH');\n\nconst categories = {\n  LEAVE_APPROVED: 'APPROVED', LEAVE_REJECTED: 'REJECTED', LEAVE_CANCELLED: 'CANCELLED',\n  WFH_APPROVED: 'APPROVED', COMPANY_HOLIDAY: 'CONFIRMED', OFFICE_EVENT: 'CONFIRMED',\n};\nconst subject = typeof input.subject === 'string' ? input.subject : '';\nconst sender = input.from?.value?.length === 1 ? String(input.from.value[0].address ?? '').trim().toLowerCase() : '';\nconst tagged = /^\\[WorkSync\\] ([A-Z_]+)$/.exec(subject);\nconst template = tagged && Object.prototype.hasOwnProperty.call(categories, tagged[1]) ? tagged[1] : '';\nconst hints = [\n  ['LEAVE_APPROVED', /\\bleave\\b.*\\bapproved\\b/i],\n  ['LEAVE_REJECTED', /\\bleave\\b.*\\b(?:rejected|declined|denied)\\b/i],\n  ['LEAVE_CANCELLED', /\\bleave\\b.*\\bcancell?ed\\b/i],\n  ['WFH_APPROVED', /\\b(?:wfh|work(?:ing)? from home)\\b.*\\bapproved\\b/i],\n  ['COMPANY_HOLIDAY', /\\b(?:company|office) holiday\\b/i],\n  ['OFFICE_EVENT', /\\b(?:office|company|team) (?:event|announcement)\\b/i],\n];\nconst matches = hints.filter(([, pattern]) => pattern.test(subject));\nconst category = template || (matches.length === 1 ? matches[0][0] : 'OTHER');\nconst relevant = !!tagged || /\\b(worksync|leave|wfh|holiday|event|announcement|work(?:ing)? from home)\\b/i.test(subject);\nconst result = {\n  gmail_message_id: requestedId,\n  thread_id: /^[a-f0-9]{8,32}$/i.test(input.threadId ?? '') ? input.threadId : '',\n  sender, subject: subject.slice(0, 200), category, relevant, verified: false, details: null, occurred_at: '',\n};\nfunction extract() {\n  if (!result.thread_id || !template || !/^[a-z0-9._%+-]+@[a-z0-9.-]+\\.[a-z]{2,}$/.test(sender) ||\n      typeof input.text !== 'string' || input.text.length > 2500) return result;\n\n  let envelope;\n  try { envelope = JSON.parse(input.text.trim()); } catch { return result; }\n  const request = category.startsWith('LEAVE_') || category === 'WFH_APPROVED';\n  const fields = request\n    ? ['status', 'request_id', 'employee_email', 'start_date', 'end_date']\n    : ['status', 'activity_key', 'title', 'start_date', 'end_date'];\n  if (!envelope || Array.isArray(envelope) || typeof envelope !== 'object' ||\n      Object.keys(envelope).some((key) => ![...fields, 'issued_at', 'signature'].includes(key)) ||\n      fields.some((key) => typeof envelope[key] !== 'string') ||\n      envelope.status !== categories[category]) return result;\n  result.details = Object.fromEntries(fields.map((key) => [key, envelope[key]]));\n\n  const trusted = String($env.WORKSYNC_GMAIL_TRUSTED_SENDERS ?? '').split(',').map((entry) => entry.trim().toLowerCase());\n  if (!trusted.includes(sender)) return result;\n  const labels = Array.isArray(input.labelIds) ? input.labelIds : [];\n  if (labels.some((label) => ['DRAFT', 'TRASH', 'SPAM'].includes(label))) return result;\n  const sent = labels.includes('SENT') && sender === String($env.WORKSYNC_GMAIL_ACCOUNT ?? '').trim().toLowerCase();\n  const instant = sent ? input.date : envelope.issued_at;\n  const timestamp = Date.parse(instant);\n  if (typeof instant !== 'string' || !Number.isFinite(timestamp) ||\n      timestamp > Date.now() + 300000 || timestamp < Date.now() - 7 * 86400000) return result;\n\n  if (!sent) {\n    const secret = $env.WORKSYNC_GMAIL_INBOUND_SECRET;\n    if (!labels.includes('INBOX') || typeof secret !== 'string' || secret.length < 32 ||\n        instant !== new Date(timestamp).toISOString() ||\n        typeof envelope.signature !== 'string' || !/^[a-f0-9]{64}$/.test(envelope.signature)) return result;\n    const payload = JSON.stringify(['WORKSYNC-V1', sender, category, instant, ...fields.map((key) => envelope[key])]);\n    const expected = createHmac('sha256', secret).update(payload, 'utf8').digest();\n    if (!timingSafeEqual(expected, Buffer.from(envelope.signature, 'hex'))) return result;\n  }\n  result.verified = true;\n  result.occurred_at = new Date(timestamp).toISOString();\n  return result;\n}\nreturn [{ json: { mail: extract() } }];\n"
+      },
+      "name": "Classify and verify Gmail message",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "id": "7f4af6a6-4b5f-4717-aeb8-45ed9600b8b0",
+      "position": [
+        1200,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Poll HR Gmail": {
+      "main": [
+        [
+          {
+            "node": "Extract Gmail delivery IDs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Gmail delivery IDs": {
+      "main": [
+        [
+          {
+            "node": "Enqueue Gmail jobs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "From request worker": {
+      "main": [
+        [
+          {
+            "node": "Read Gmail message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Gmail message": {
+      "main": [
+        [
+          {
+            "node": "Classify and verify Gmail message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataErrorExecution": "none",
+    "saveDataSuccessExecution": "none",
+    "saveManualExecutions": false,
+    "saveExecutionProgress": false,
+    "executionTimeout": 14,
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "pinData": {},
+  "tags": []
+}

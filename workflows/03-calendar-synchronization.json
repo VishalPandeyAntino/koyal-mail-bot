@@ -1,0 +1,275 @@
+{
+  "name": "WorkSync 03 · Calendar Synchronization",
+  "active": false,
+  "nodes": [
+    {
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "name": "From request worker",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "id": "36daca97-3299-4783-a079-3b6daa832791",
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst event = $input.first().json;\nconst calendarId = $env.WORKSYNC_CALENDAR_ID;\nif (!calendarId || calendarId === 'primary' || !/^[a-v0-9]{5,1024}$/.test(event.id ?? '') ||\n    !/^(WS-[A-F0-9]{24}|ACT-[A-F0-9]{24})$/.test(event.reference ?? '') ||\n    !['UPSERT', 'DELETE'].includes(event.action)) throw new Error('INVALID_CALENDAR_INPUT');\nconst collection = 'https://www.googleapis.com/calendar/v3/calendars/' + encodeURIComponent(calendarId) + '/events';\nreturn [{ json: { ...event, collection, item: collection + '/' + event.id } }];\n"
+      },
+      "name": "Calendar input",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "id": "2aafccbd-ef9a-47bb-a26c-8662163ce316",
+      "position": [
+        240,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $json.item }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "oAuth2Api",
+        "sendQuery": false,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "sendUpdates",
+              "value": "none"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 4500,
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "autodetect"
+            }
+          }
+        }
+      },
+      "name": "Read event by ID",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "id": "14a5a57c-49ca-46f1-a8db-e8f4a8b10153",
+      "position": [
+        480,
+        0
+      ],
+      "credentials": {
+        "oAuth2Api": {
+          "id": "REPLACE_oAuth2Api",
+          "name": "WorkSync Calendar Events OAuth2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const input = $('Calendar input').first().json;\nconst response = $input.first().json;\nconst status = response.statusCode;\nconst existing = response.body;\nconst missing = status === 404 || status === 410;\nconst gone = missing || status === 200 && existing?.status === 'cancelled';\nconst failure = (code) => { throw new Error(code); };\nif (!missing && status !== 200) failure('CALENDAR_READ_' + (Number.isInteger(status) ? status : 'FAILED'));\nif (!gone && (existing?.id !== input.id || existing.extendedProperties?.private?.worksync_ref !== input.reference)) {\n  failure('CALENDAR_OWNERSHIP_MISMATCH');\n}\nconst end = { date: input.end };\nconst start = { date: input.start };\nconst event = { summary: input.summary, start, end, extendedProperties: { private: { worksync_ref: input.reference } } };\nconst unchanged = !gone && existing.summary === event.summary && existing.start?.date === start.date && existing.end?.date === end.date;\nif (input.action === 'DELETE' && gone || input.action === 'UPSERT' && unchanged) {\n  return [{ json: { method: 'NONE', calendar_event_id: input.id } }];\n}\nif (input.action === 'UPSERT' && status === 200 && gone) failure('CALENDAR_EVENT_CANCELLED_EXTERNALLY');\nconst method = input.action === 'DELETE' ? 'DELETE' : missing ? 'POST' : 'PATCH';\nconst body = method === 'POST' ? { id: input.id, ...event } : event;\nreturn [{ json: { method, body, url: method === 'POST' ? input.collection : input.item, calendar_event_id: input.id } }];\n"
+      },
+      "name": "Calendar change",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "id": "910b63ec-87d4-4443-ac2c-d514aa806cab",
+      "position": [
+        720,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.method !== 'NONE' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "name": "Write required?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "id": "7b7ad8fa-ad6c-47f9-aab2-5aca85b1818a",
+      "position": [
+        960,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "={{ $json.method }}",
+        "url": "={{ $json.url }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "oAuth2Api",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "sendUpdates",
+              "value": "none"
+            }
+          ]
+        },
+        "sendBody": "={{ $json.method !== 'DELETE' }}",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.body) }}",
+        "options": {
+          "timeout": 4500,
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "autodetect"
+            }
+          }
+        }
+      },
+      "name": "Write event",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "id": "e77d5b6d-fe49-400d-abcf-6e2233b4a772",
+      "position": [
+        1200,
+        0
+      ],
+      "credentials": {
+        "oAuth2Api": {
+          "id": "REPLACE_oAuth2Api",
+          "name": "WorkSync Calendar Events OAuth2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const write = $('Calendar change').first().json;\nconst response = $input.first().json;\nconst status = response.statusCode;\nif (write.method === 'DELETE') {\n  if (![200, 204, 404, 410].includes(status)) throw new Error('CALENDAR_DELETE_' + (status ?? 'FAILED'));\n} else if (![200, 201].includes(status) || response.body?.id !== write.calendar_event_id) {\n  throw new Error('CALENDAR_WRITE_' + (status ?? 'FAILED'));\n}\nreturn [{ json: { calendar_event_id: write.calendar_event_id } }];\n"
+      },
+      "name": "Check Calendar write",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "id": "526b3b7e-12e7-4602-a085-7e35ae5c19dc",
+      "position": [
+        0,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: { calendar_event_id: $input.first().json.calendar_event_id } }];"
+      },
+      "name": "Return existing event ID",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "id": "a9c2bcac-1d28-4957-aa0b-81ce55d5e9d7",
+      "position": [
+        240,
+        240
+      ]
+    }
+  ],
+  "connections": {
+    "From request worker": {
+      "main": [
+        [
+          {
+            "node": "Calendar input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Calendar input": {
+      "main": [
+        [
+          {
+            "node": "Read event by ID",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read event by ID": {
+      "main": [
+        [
+          {
+            "node": "Calendar change",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Calendar change": {
+      "main": [
+        [
+          {
+            "node": "Write required?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write required?": {
+      "main": [
+        [
+          {
+            "node": "Write event",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Return existing event ID",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write event": {
+      "main": [
+        [
+          {
+            "node": "Check Calendar write",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataErrorExecution": "none",
+    "saveDataSuccessExecution": "none",
+    "saveManualExecutions": false,
+    "saveExecutionProgress": false,
+    "executionTimeout": 16,
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "pinData": {},
+  "tags": []
+}

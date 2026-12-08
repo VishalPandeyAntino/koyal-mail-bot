@@ -1,0 +1,584 @@
+{
+  "name": "WorkSync 01 · Slack Command Handler",
+  "active": false,
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "worksync/slack/commands",
+        "responseMode": "responseNode",
+        "options": {
+          "rawBody": true
+        }
+      },
+      "name": "Slack webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "id": "218a7069-617d-4786-afb3-2e7940c9ed04",
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "0692cbc4-bfb9-4b46-a779-99dd68ca9eaa"
+    },
+    {
+      "parameters": {
+        "jsCode": "const { createHmac, timingSafeEqual, createHash } = require('crypto');\nconst deny = (status) => [{ json: { route: 'reply', status, response: { text: 'Request could not be verified.' } } }];\nconst input = $input.first();\nconst headers = input.json.headers ?? {};\nconst timestamp = headers['x-slack-request-timestamp'];\nconst signature = headers['x-slack-signature'];\nconst secret = $env.WORKSYNC_SLACK_SIGNING_SECRET;\nif (!secret || !$env.WORKSYNC_SLACK_TEAM_ID || !$env.WORKSYNC_SLACK_APP_ID) return deny(503);\nif (typeof timestamp !== 'string' || !/^\\d{10}$/.test(timestamp) ||\n    Math.abs(Date.now() / 1000 - Number(timestamp)) > 300 ||\n    typeof signature !== 'string' || !/^v0=[a-f0-9]{64}$/.test(signature) ||\n    !/^application\\/x-www-form-urlencoded(?:;|$)/i.test(headers['content-type'] ?? '') ||\n    !input.binary?.data) return deny(401);\n\nconst raw = await this.helpers.getBinaryDataBuffer(0, 'data');\nif (raw.length > 16384) return deny(413);\nconst expected = createHmac('sha256', secret).update('v0:' + timestamp + ':').update(raw).digest();\nif (!timingSafeEqual(expected, Buffer.from(signature.slice(3), 'hex'))) return deny(401);\n\nconst form = Object.create(null);\ntry {\n  const decode = (part) => decodeURIComponent(part.replace(/\\+/g, ' '));\n  for (const field of raw.toString('utf8').split('&')) {\n    const separator = field.indexOf('=');\n    if (separator < 0) return deny(400);\n    const key = decode(field.slice(0, separator));\n    if (Object.prototype.hasOwnProperty.call(form, key)) return deny(400);\n    form[key] = decode(field.slice(separator + 1));\n  }\n} catch {\n  return deny(400);\n}\nif (form.team_id !== $env.WORKSYNC_SLACK_TEAM_ID || form.api_app_id !== $env.WORKSYNC_SLACK_APP_ID ||\n    !/^[UW][A-Z0-9]{2,}$/.test(form.user_id ?? '') || !form.trigger_id) return deny(403);\n\nconst help = [\n  '*WorkSync commands*',\n  '/leave YYYY-MM-DD YYYY-MM-DD | leave type | reason',\n  '/wfh YYYY-MM-DD YYYY-MM-DD | reason',\n  '/leave-status [request ID]',\n  '/team-calendar and /holidays',\n  '*HR only*',\n  '/approve REQUEST_ID and /reject REQUEST_ID',\n  '/approve REQUEST_ID dates YYYY-MM-DD YYYY-MM-DD',\n  '/approve REQUEST_ID cancel',\n].join('\\n');\nconst reply = (text) => [{ json: { route: 'reply', status: 200, response: { response_type: 'ephemeral', text } } }];\nconst command = form.command;\nconst text = (form.text ?? '').trim();\nif (command === '/help') return reply(help);\nif (!['/leave', '/wfh', '/leave-status', '/team-calendar', '/holidays', '/approve', '/reject'].includes(command)) {\n  return reply('Use /help to see the WorkSync commands.');\n}\nif (!text && command === '/leave') return reply('Use /leave YYYY-MM-DD YYYY-MM-DD | leave type | reason. Enter only the information HR needs.');\nif (!text && command === '/wfh') return reply('Use /wfh YYYY-MM-DD YYYY-MM-DD | reason. For one day, enter the same date twice.');\nif (text.length > 650) return reply('That input is too long. Shorten it and try again.');\nconst eventKey = createHash('sha256').update(form.team_id + ':' + form.trigger_id).digest('hex');\nreturn [{ json: {\n  route: command, status: 200, response: { response_type: 'ephemeral', text: 'WorkSync received your command. Check your WorkSync messages for the result.' },\n  job: { job_key: 'slack:' + eventKey, source: 'SLACK', command, actor: form.user_id, payload: text, state: 'OPEN', attempts: 0, notified: 0 },\n} }];\n"
+      },
+      "name": "Verify and parse Slack request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "id": "ac03e6f9-b36a-489a-a95a-d8610c10165e",
+      "position": [
+        240,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "renameOutput": true,
+              "outputKey": "/leave",
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.route }}",
+                    "rightValue": "/leave",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "renameOutput": true,
+              "outputKey": "/wfh",
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.route }}",
+                    "rightValue": "/wfh",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "renameOutput": true,
+              "outputKey": "/leave-status",
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.route }}",
+                    "rightValue": "/leave-status",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "renameOutput": true,
+              "outputKey": "/team-calendar",
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.route }}",
+                    "rightValue": "/team-calendar",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "renameOutput": true,
+              "outputKey": "/holidays",
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.route }}",
+                    "rightValue": "/holidays",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "renameOutput": true,
+              "outputKey": "/approve",
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.route }}",
+                    "rightValue": "/approve",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "renameOutput": true,
+              "outputKey": "/reject",
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.route }}",
+                    "rightValue": "/reject",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "renameOutput": true,
+              "outputKey": "reply",
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.route }}",
+                    "rightValue": "reply",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra"
+        }
+      },
+      "name": "Route signed command",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "id": "f9ee585c-335c-4c16-a71b-15fe68cc69d2",
+      "position": [
+        480,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "row",
+        "operation": "insert",
+        "dataTableId": {
+          "__rl": true,
+          "value": "WorkSync Jobs",
+          "mode": "name"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": []
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "job_key": "={{ $json.job.job_key }}",
+            "source": "={{ $json.job.source }}",
+            "command": "={{ $json.job.command }}",
+            "actor": "={{ $json.job.actor }}",
+            "payload": "={{ $json.job.payload }}",
+            "state": "={{ $json.job.state }}",
+            "attempts": "={{ $json.job.attempts }}",
+            "notified": "={{ $json.job.notified }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "job_key",
+              "displayName": "job_key",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "source",
+              "displayName": "source",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "command",
+              "displayName": "command",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "actor",
+              "displayName": "actor",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "payload",
+              "displayName": "payload",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "thread_id",
+              "displayName": "thread_id",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "state",
+              "displayName": "state",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "attempts",
+              "displayName": "attempts",
+              "type": "number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "notified",
+              "displayName": "notified",
+              "type": "number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "stage",
+              "displayName": "stage",
+              "type": "number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "due_at",
+              "displayName": "due_at",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "plan",
+              "displayName": "plan",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "outcome",
+              "displayName": "outcome",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "reference",
+              "displayName": "reference",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "decision_actor",
+              "displayName": "decision_actor",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "calendar_event_id",
+              "displayName": "calendar_event_id",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "completed_at",
+              "displayName": "completed_at",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "last_error",
+              "displayName": "last_error",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "name": "Enqueue Slack job",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "id": "9642ba4b-beca-42ff-ac30-d08b2c6d110b",
+      "position": [
+        720,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $('Verify and parse Slack request').first().json.response }}",
+        "options": {
+          "responseCode": "={{ $('Verify and parse Slack request').first().json.status }}"
+        }
+      },
+      "name": "Acknowledge queued command",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "id": "9ab091fe-ddd6-4c00-a301-6b11f184fa45",
+      "position": [
+        960,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json.response }}",
+        "options": {
+          "responseCode": "={{ $json.status }}"
+        }
+      },
+      "name": "Reply immediately",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "id": "b855fb07-a14d-4fc0-ae44-c88019778e31",
+      "position": [
+        1200,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Slack webhook": {
+      "main": [
+        [
+          {
+            "node": "Verify and parse Slack request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify and parse Slack request": {
+      "main": [
+        [
+          {
+            "node": "Route signed command",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route signed command": {
+      "main": [
+        [
+          {
+            "node": "Enqueue Slack job",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Enqueue Slack job",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Enqueue Slack job",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Enqueue Slack job",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Enqueue Slack job",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Enqueue Slack job",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Enqueue Slack job",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reply immediately",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Enqueue Slack job": {
+      "main": [
+        [
+          {
+            "node": "Acknowledge queued command",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataErrorExecution": "none",
+    "saveDataSuccessExecution": "none",
+    "saveManualExecutions": false,
+    "saveExecutionProgress": false,
+    "executionTimeout": 10
+  },
+  "pinData": {},
+  "tags": []
+}

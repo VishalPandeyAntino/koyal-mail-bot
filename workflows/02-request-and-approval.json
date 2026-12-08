@@ -1,0 +1,5362 @@
+{
+  "name": "WorkSync 02 · Request and Approval Worker",
+  "active": false,
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "seconds",
+              "secondsInterval": 30
+            }
+          ]
+        }
+      },
+      "name": "Process one queued job",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "id": "18e24dbf-d2d1-46f0-abd1-d2f5ab6d0784",
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "value": "WorkSync Jobs",
+          "mode": "name"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "state",
+              "condition": "eq",
+              "keyValue": "OPEN"
+            }
+          ]
+        },
+        "returnAll": false,
+        "options": {},
+        "limit": 1,
+        "orderBy": true,
+        "orderByColumn": "id",
+        "orderByDirection": "ASC"
+      },
+      "name": "Read open queue",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "id": "24d3ea27-5748-42e2-a485-71e72b0dfae1",
+      "position": [
+        240,
+        0
+      ],
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst job = $input.first().json;\nif (!job.id || job.due_at && Date.parse(job.due_at) > Date.now()) return [];\nreturn [{ json: job }];\n"
+      },
+      "name": "Select ready job",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "id": "cc3755ee-90ed-4a64-a9f8-e62a73d7b34c",
+      "position": [
+        480,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "value": "WorkSync Jobs",
+          "mode": "name"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "job_key",
+              "condition": "eq",
+              "keyValue": "={{ $('Select ready job').first().json.job_key }}"
+            }
+          ]
+        },
+        "returnAll": true,
+        "options": {}
+      },
+      "name": "Read matching deliveries",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "id": "e203afb3-5e79-487f-a1aa-dda981f1aa8b",
+      "position": [
+        720,
+        0
+      ],
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: { duplicate: $input.all().some(item => item.json.id < $('Select ready job').first().json.id) } }];"
+      },
+      "name": "Check earlier delivery",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "id": "f0f9e860-41bd-4374-ac1a-00f5df7cec5c",
+      "position": [
+        960,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.duplicate }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "name": "Duplicate delivery?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "id": "dd09707d-3618-4098-a7a1-34627b6369be",
+      "position": [
+        1200,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "row",
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "value": "WorkSync Jobs",
+          "mode": "name"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "eq",
+              "keyValue": "={{ $('Select ready job').first().json.id }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "state": "DUPLICATE",
+            "outcome": "DUPLICATE",
+            "payload": "",
+            "completed_at": "={{ new Date().toISOString() }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "job_key",
+              "displayName": "job_key",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "source",
+              "displayName": "source",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "command",
+              "displayName": "command",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "actor",
+              "displayName": "actor",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "payload",
+              "displayName": "payload",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "thread_id",
+              "displayName": "thread_id",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "state",
+              "displayName": "state",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "attempts",
+              "displayName": "attempts",
+              "type": "number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "notified",
+              "displayName": "notified",
+              "type": "number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "stage",
+              "displayName": "stage",
+              "type": "number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "due_at",
+              "displayName": "due_at",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "plan",
+              "displayName": "plan",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "outcome",
+              "displayName": "outcome",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "reference",
+              "displayName": "reference",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "decision_actor",
+              "displayName": "decision_actor",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "calendar_event_id",
+              "displayName": "calendar_event_id",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "completed_at",
+              "displayName": "completed_at",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "last_error",
+              "displayName": "last_error",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "name": "Record duplicate",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "id": "166ba6c3-d164-4935-aeb1-1f4098432a55",
+      "position": [
+        0,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ ($('Select ready job').first().json.attempts ?? 0) >= 5 }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "name": "Attempts exhausted?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "id": "6b3591e8-d193-4bb9-a8be-7bd1733f4fb3",
+      "position": [
+        240,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "row",
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "value": "WorkSync Jobs",
+          "mode": "name"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "eq",
+              "keyValue": "={{ $('Select ready job').first().json.id }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "state": "DEAD",
+            "last_error": "={{ $('Select ready job').first().json.last_error || 'ATTEMPTS_EXHAUSTED' }}",
+            "completed_at": "={{ new Date().toISOString() }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "job_key",
+              "displayName": "job_key",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "source",
+              "displayName": "source",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "command",
+              "displayName": "command",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "actor",
+              "displayName": "actor",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "payload",
+              "displayName": "payload",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "thread_id",
+              "displayName": "thread_id",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "state",
+              "displayName": "state",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "attempts",
+              "displayName": "attempts",
+              "type": "number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "notified",
+              "displayName": "notified",
+              "type": "number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "stage",
+              "displayName": "stage",
+              "type": "number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "due_at",
+              "displayName": "due_at",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "plan",
+              "displayName": "plan",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "outcome",
+              "displayName": "outcome",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "reference",
+              "displayName": "reference",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "decision_actor",
+              "displayName": "decision_actor",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "calendar_event_id",
+              "displayName": "calendar_event_id",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "completed_at",
+              "displayName": "completed_at",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "last_error",
+              "displayName": "last_error",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "name": "Record dead letter",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "id": "f77e8374-fd43-4461-ad2a-803b49d63dd0",
+      "position": [
+        480,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "row",
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "value": "WorkSync Jobs",
+          "mode": "name"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "eq",
+              "keyValue": "={{ $('Select ready job').first().json.id }}"
+            },
+            {
+              "keyName": "state",
+              "condition": "eq",
+              "keyValue": "OPEN"
+            },
+            {
+              "keyName": "attempts",
+              "condition": "eq",
+              "keyValue": "={{ $('Select ready job').first().json.attempts ?? 0 }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "attempts": "={{ ($('Select ready job').first().json.attempts ?? 0) + 1 }}",
+            "due_at": "={{ new Date(Date.now() + Math.min(900000, 60000 * (2 ** ($('Select ready job').first().json.attempts ?? 0)))).toISOString() }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "job_key",
+              "displayName": "job_key",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "source",
+              "displayName": "source",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "command",
+              "displayName": "command",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "actor",
+              "displayName": "actor",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "payload",
+              "displayName": "payload",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "thread_id",
+              "displayName": "thread_id",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "state",
+              "displayName": "state",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "attempts",
+              "displayName": "attempts",
+              "type": "number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "notified",
+              "displayName": "notified",
+              "type": "number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "stage",
+              "displayName": "stage",
+              "type": "number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "due_at",
+              "displayName": "due_at",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "plan",
+              "displayName": "plan",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "outcome",
+              "displayName": "outcome",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "reference",
+              "displayName": "reference",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "decision_actor",
+              "displayName": "decision_actor",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "calendar_event_id",
+              "displayName": "calendar_event_id",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "completed_at",
+              "displayName": "completed_at",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "last_error",
+              "displayName": "last_error",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "name": "Reserve retry window",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "id": "35bc8081-9962-49ca-a3ac-58e1a94e5032",
+      "position": [
+        720,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "value": "WorkSync Employees",
+          "mode": "name"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": []
+        },
+        "returnAll": true,
+        "options": {}
+      },
+      "name": "Read employee roster",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "id": "3783a772-55cf-4ecc-ab47-0ec55b88b7e0",
+      "position": [
+        960,
+        240
+      ],
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: { rows: $input.all().map(item => item.json).filter(row => row.id) } }];"
+      },
+      "name": "Collect employee roster",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "id": "442407b7-983b-4205-a88c-26715d8b0b99",
+      "position": [
+        1200,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "value": "WorkSync LeaveRequests",
+          "mode": "name"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": []
+        },
+        "returnAll": true,
+        "options": {}
+      },
+      "name": "Read requests",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "id": "f36e8c3d-f513-4b3c-a018-d98dd6b34b67",
+      "position": [
+        0,
+        480
+      ],
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: { rows: $input.all().map(item => item.json).filter(row => row.id) } }];"
+      },
+      "name": "Collect requests",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "id": "43bb80f4-ae89-42fd-a4d4-3857e194562d",
+      "position": [
+        240,
+        480
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "value": "WorkSync Activities",
+          "mode": "name"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": []
+        },
+        "returnAll": true,
+        "options": {}
+      },
+      "name": "Read activities",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "id": "563aa250-5bdb-4445-a4e7-c8b33e9b5907",
+      "position": [
+        480,
+        480
+      ],
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: { rows: $input.all().map(item => item.json).filter(row => row.id) } }];"
+      },
+      "name": "Collect activities",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "id": "d49361af-da7a-48c1-a97b-760a3b14ab14",
+      "position": [
+        720,
+        480
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ Boolean($('Select ready job').first().json.plan) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "name": "Already planned?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "id": "c9180e8e-043e-48ff-ac47-b2a71e8c4c3f",
+      "position": [
+        960,
+        480
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: { plan: JSON.parse($('Select ready job').first().json.plan) } }];"
+      },
+      "name": "Use stored plan",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "id": "791b8b5b-5bea-4078-ac3e-d4b05609b042",
+      "position": [
+        1200,
+        480
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $('Select ready job').first().json.source === 'SLACK' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "name": "Slack source?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "id": "063b3f1e-55a4-4cdb-aea6-44f3e11a1a7e",
+      "position": [
+        0,
+        720
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: { gmail_message_id: $('Select ready job').first().json.payload } }];"
+      },
+      "name": "Prepare Gmail lookup",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "id": "7b465e59-4e5e-4e13-a834-042a636b00f6",
+      "position": [
+        240,
+        720
+      ]
+    },
+    {
+      "parameters": {
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "value": "={{ $env.WORKSYNC_GMAIL_WORKFLOW_ID }}",
+          "mode": "id"
+        },
+        "mode": "once",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "name": "Extract and verify Gmail activity",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "id": "230a0c76-fde5-4717-aa6e-c0e644187031",
+      "position": [
+        480,
+        720
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "authentication": "accessToken",
+        "resource": "user",
+        "operation": "info",
+        "user": {
+          "__rl": true,
+          "value": "={{ $('Select ready job').first().json.actor }}",
+          "mode": "id"
+        }
+      },
+      "name": "Verify Slack user profile",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "id": "099f2395-811c-449e-a64d-ed38dec82b4f",
+      "position": [
+        720,
+        720
+      ],
+      "credentials": {
+        "slackApi": {
+          "id": "REPLACE_slackApi",
+          "name": "WorkSync Slack Bot"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst createPlan = (() => { const { createHash } = require('crypto');\nconst email = (value) => String(value ?? '').trim().toLowerCase();\nconst isEmail = (value) => /^[a-z0-9._%+-]+@[a-z0-9.-]+\\.[a-z]{2,}$/.test(value);\nconst isUser = (value) => /^[UW][A-Z0-9]{2,}$/.test(value ?? '');\nconst escape = (value) => String(value ?? '').replace(/[&<>]/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[character]);\nconst plain = (value, max) => typeof value === 'string' && value.length > 0 && value.length <= max && !/[\\x00-\\x1f\\x7f]/.test(value);\nconst realDate = (date) => {\n  if (!/^20\\d\\d-\\d\\d-\\d\\d$/.test(date ?? '')) return false;\n  const parsed = new Date(date + 'T00:00:00Z');\n  return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === date;\n};\nconst endExclusive = (date) => new Date(Date.parse(date) + 86400000).toISOString().slice(0, 10);\nconst range = (start, end) => realDate(start) && realDate(end) && start <= end &&\n  (Date.parse(end) - Date.parse(start)) / 86400000 <= 365;\nconst hash = (value) => createHash('sha256').update(value).digest('hex');\n\nreturn function plan({ job, employees, requests, activities, slackUser, mail, config, now }) {\n  const messages = [];\n  const result = { messages, outcome: '', reference: '', classification: '', decision_actor: job.actor || '' };\n  const done = (outcome, reference = '') => ({ ...result, outcome, reference });\n  const dm = (target, text) => messages.push({ target, text });\n  const channels = (target, text, blocks) => messages.push({ target, text, blocks });\n  const respond = (text, outcome = 'INVALID') => {\n    dm(job.actor, text);\n    return done(outcome);\n  };\n  const domain = email(config.domain);\n  const fromCompany = (address) => !!domain && isEmail(address) && address.split('@')[1] === domain;\n  const matchEmployee = (predicate) => {\n    const matches = employees.filter(predicate);\n    if (matches.length !== 1) return null;\n    const employee = matches[0];\n    const address = email(employee.company_email);\n    if (employee.active !== true || !isUser(employee.slack_user_id) || !fromCompany(address) ||\n        !plain(employee.employee_name, 120) ||\n        employees.filter((row) => row.slack_user_id === employee.slack_user_id).length !== 1 ||\n        employees.filter((row) => email(row.company_email) === address).length !== 1) return null;\n    return employee;\n  };\n  const actor = job.source === 'SLACK' && matchEmployee((row) => row.slack_user_id === job.actor);\n  const verifiedSlack = actor && slackUser?.id === job.actor && slackUser.deleted !== true &&\n    slackUser.is_bot !== true && slackUser.is_app_user !== true && slackUser.is_stranger !== true &&\n    slackUser.team_id === config.teamId && email(slackUser.profile?.email) === email(actor.company_email);\n  const isHR = (employee) => employee?.role === 'HR';\n  const findRequest = (id) => {\n    const matches = requests.filter((row) => row.request_id === id);\n    return matches.length === 1 ? matches[0] : null;\n  };\n  const eventFor = (row, reference, summary, action = 'UPSERT') => ({\n    action, reference, id: row.calendar_event_id || 'af' + hash(reference).slice(0, 40),\n    summary, start: row.start_date, end: endExclusive(row.end_date),\n  });\n  const label = (request) => request.request_type === 'WFH' ? 'WFH' : 'leave';\n  const requestFields = (row) => Object.fromEntries([\n    'request_id', 'slack_user_id', 'employee_name', 'request_type', 'start_date', 'end_date', 'leave_type',\n    'reason', 'status', 'approver_slack_user_id', 'created_at', 'approved_at', 'calendar_event_id', 'sync_status', 'last_change_at',\n  ].map((field) => [field, row[field] ?? '']));\n  const decision = (request, employee, action, start, end, changedAt = now) => {\n    if (!request) return { error: 'I could not find that request.' };\n    if (!isHR(employee)) return { error: 'Only authorized HR users can change requests.' };\n    if (employee.slack_user_id === request.slack_user_id && config.allowSelf !== 'true') {\n      return { error: 'HR cannot change their own requests.' };\n    }\n    const row = requestFields(request);\n    const owner = matchEmployee((person) => person.slack_user_id === request.slack_user_id);\n    if (!owner || !range(row.start_date, row.end_date) || !['LEAVE', 'WFH'].includes(row.request_type)) {\n      return { error: 'The stored request or employee record needs HR review.' };\n    }\n    // Use the current verified roster name for newly published messages.\n    row.employee_name = owner.employee_name;\n    const approve = action === 'APPROVE';\n    const reject = action === 'REJECT';\n    const cancel = action === 'CANCEL';\n    const dates = action === 'DATES';\n    const retry = (approve && row.status === 'APPROVED' || cancel && row.status === 'CANCELLED') &&\n      row.sync_status === 'PENDING';\n    if (!retry && ((approve || reject) && row.status !== 'PENDING' ||\n        cancel && !['PENDING', 'APPROVED'].includes(row.status) ||\n        dates && row.status !== 'APPROVED')) return { error: 'This action is unavailable for a ' + row.status + ' request.' };\n    if (dates && !range(start, end)) return { error: 'Enter a valid date range using YYYY-MM-DD.' };\n    if (dates) {\n      row.start_date = start;\n      row.end_date = end;\n    }\n    if (approve) {\n      row.status = 'APPROVED';\n      if (!retry) row.approved_at = changedAt;\n    }\n    if (reject) row.status = 'REJECTED';\n    if (cancel) row.status = 'CANCELLED';\n    if (!dates && !retry) row.approver_slack_user_id = employee.slack_user_id;\n    const sync = !reject && (!cancel || request.status === 'APPROVED' || !!row.calendar_event_id || retry);\n    row.sync_status = sync ? 'PENDING' : 'NONE';\n    row.last_change_at = changedAt;\n    result.entity = 'REQUEST';\n    result.row = row;\n    result.decision_actor = employee.slack_user_id;\n    if (sync) result.event = eventFor(row, row.request_id,\n      row.employee_name + (row.request_type === 'WFH' ? ' · Working from home' : ' · Out of office'), cancel ? 'DELETE' : 'UPSERT');\n    const outcome = dates ? 'DATES_UPDATED' : row.status;\n    const statusText = dates ? 'updated' : row.status.toLowerCase();\n    dm(row.slack_user_id, 'Your ' + label(row) + ' request ' + row.request_id + ' has been ' + statusText + '.' +\n      (sync ? ' The shared team calendar has been updated.' : ''));\n    if (sync) channels(config.teamChannel, escape(row.employee_name) + ' · ' + (row.request_type === 'WFH' ? 'WFH' : 'Out of office') +\n      ' · ' + row.start_date + ' to ' + row.end_date + ' · ' + statusText);\n    if (job.source === 'SLACK' && job.actor !== row.slack_user_id) dm(job.actor, row.request_id + ' · ' + statusText + '.');\n    return done(outcome, row.request_id);\n  };\n\n  if (job.source === 'GMAIL') {\n    const review = (reason) => {\n      const thread = /^[a-f0-9]{8,32}$/i.test(mail?.thread_id ?? '') ? mail.thread_id : '';\n      const link = thread ? ' <https://mail.google.com/mail/u/0/#all/' + thread + '|Open in the HR Gmail account>' : '';\n      channels(config.hrChannel, 'Gmail activity needs HR review (' + reason + ').' + link);\n      return done('REVIEW');\n    };\n    result.classification = mail?.category ?? 'OTHER';\n    result.thread_id = mail?.thread_id || job.thread_id || '';\n    if (!mail?.relevant) return done('IGNORED');\n    if (!mail.verified || !mail.details) return review('sender or format');\n    const sender = matchEmployee((row) => email(row.company_email) === mail.sender);\n    if (!isHR(sender)) return review('sender is outside the active HR roster');\n    result.decision_actor = sender.slack_user_id;\n    const detail = mail.details;\n    if (!range(detail.start_date, detail.end_date)) return review('invalid dates');\n    const occurrence = mail.occurred_at;\n    if (['COMPANY_HOLIDAY', 'OFFICE_EVENT'].includes(mail.category)) {\n      if (!/^[a-z0-9][a-z0-9_-]{2,79}$/.test(detail.activity_key) || !plain(detail.title, 120) ||\n          /[<>&]|https?:|www\\./i.test(detail.title)) return review('activity title or key');\n      const reference = 'ACT-' + hash(mail.category + ':' + detail.activity_key).slice(0, 24).toUpperCase();\n      const existingRows = activities.filter((row) => row.activity_id === reference);\n      if (existingRows.length > 1) return review('duplicate activity records');\n      const previous = existingRows[0];\n      if (previous?.last_change_at && occurrence <= previous.last_change_at) return done('IGNORED_STALE', reference);\n      const row = {\n        activity_id: reference, activity_type: mail.category, title: detail.title, description: '',\n        start_date: detail.start_date, end_date: detail.end_date, status: 'CONFIRMED',\n        source_email_id: mail.gmail_message_id, calendar_event_id: previous?.calendar_event_id ?? '',\n        sync_status: 'PENDING', last_change_at: occurrence,\n      };\n      if (previous?.sync_status === 'SYNCED' && ['title', 'start_date', 'end_date'].every((key) => previous[key] === row[key])) {\n        result.entity = 'ACTIVITY';\n        result.row = { ...row, sync_status: 'SYNCED' };\n        return done('UNCHANGED', reference);\n      }\n      result.entity = 'ACTIVITY';\n      result.row = row;\n      result.event = eventFor(row, reference, row.title);\n      channels(config.teamChannel, escape(row.title) + ' · ' + row.start_date + ' to ' + row.end_date);\n      return done(previous ? 'ACTIVITY_UPDATED' : 'ACTIVITY_CONFIRMED', reference);\n    }\n    const action = { LEAVE_APPROVED: 'APPROVE', LEAVE_REJECTED: 'REJECT', LEAVE_CANCELLED: 'CANCEL', WFH_APPROVED: 'APPROVE' }[mail.category];\n    if (!action || !/^WS-[A-F0-9]{24}$/.test(detail.request_id)) return review('missing request reference');\n    const request = findRequest(detail.request_id);\n    const owner = matchEmployee((row) => email(row.company_email) === email(detail.employee_email));\n    if (!request || !owner || request.slack_user_id !== owner.slack_user_id ||\n        request.request_type !== (mail.category === 'WFH_APPROVED' ? 'WFH' : 'LEAVE') ||\n        detail.start_date !== request.start_date || detail.end_date !== request.end_date) {\n      return review('request, employee or dates did not match');\n    }\n    if (occurrence <= (request.last_change_at || request.created_at)) return done('IGNORED_STALE', request.request_id);\n    const expectedStatus = { APPROVE: 'APPROVED', REJECT: 'REJECTED', CANCEL: 'CANCELLED' }[action];\n    if (request.status === expectedStatus && request.sync_status !== 'PENDING') return done('UNCHANGED', request.request_id);\n    const updated = decision(request, sender, action, undefined, undefined, occurrence);\n    return updated.error ? review('decision failed authorization or status checks') : updated;\n  }\n  if (!verifiedSlack) return respond('Your Slack account could not be matched to an active company employee. Contact HR.', 'DENIED');\n\n  if (job.command === '/leave' || job.command === '/wfh') {\n    const leave = job.command === '/leave';\n    const parts = job.payload.split('|').map((part) => part.trim());\n    const [start, end, extra] = parts[0].split(/\\s+/);\n    const type = leave ? parts[1] : 'WFH';\n    const reason = parts[leave ? 2 : 1];\n    if (parts.length !== (leave ? 3 : 2) || extra || !range(start, end) || !plain(type, 60) || !plain(reason, 350)) {\n      return respond('Enter valid dates, ' + (leave ? 'a leave type and ' : '') + 'a short reason. Use /help for the format.');\n    }\n    const reference = 'WS-' + hash(job.job_key).slice(0, 24).toUpperCase();\n    result.entity = 'REQUEST';\n    result.row = requestFields({\n      request_id: reference, slack_user_id: actor.slack_user_id, employee_name: actor.employee_name,\n      request_type: leave ? 'LEAVE' : 'WFH', start_date: start, end_date: end, leave_type: type,\n      reason, status: 'PENDING', sync_status: 'NONE', created_at: now, last_change_at: now,\n    });\n    const header = 'New ' + (leave ? 'leave' : 'WFH') + ' request from ' + actor.employee_name;\n    const details = 'Dates ' + start + ' to ' + end + '\\nType ' + type + '\\nStatus Pending\\nRequest ID ' + reference +\n      '\\nUse /approve ' + reference + ' or /reject ' + reference + '.';\n    channels(config.hrChannel, escape(header + '\\n' + details), [\n      { type: 'section', text: { type: 'plain_text', text: header + '\\n\\n' + details } },\n    ]);\n    dm(actor.slack_user_id, 'Your ' + (leave ? 'leave' : 'WFH') + ' request ' + reference + ' has been submitted. HR will review it.');\n    return done('PENDING', reference);\n  }\n  if (job.command === '/approve' || job.command === '/reject') {\n    if (!isHR(actor)) return respond('Only authorized HR users can approve or reject requests.', 'DENIED');\n    const [id, subcommand, start, end, extra] = job.payload.split(/\\s+/);\n    const reject = job.command === '/reject';\n    if (!/^WS-[A-F0-9]{24}$/i.test(id) || extra || (subcommand && (reject || !['dates', 'cancel'].includes(subcommand))) ||\n        (subcommand === 'dates' ? !start || !end : !!start || !!end)) {\n      return respond('Enter a request ID. Use /help for HR command formats.');\n    }\n    const action = reject ? 'REJECT' : subcommand ? subcommand.toUpperCase() : 'APPROVE';\n    const updated = decision(findRequest(id.toUpperCase()), actor, action, start, end);\n    return updated.error ? respond(updated.error, 'DENIED') : updated;\n  }\n  if (job.command === '/leave-status') {\n    const id = job.payload.toUpperCase();\n    const mine = requests.filter((row) => row.slack_user_id === actor.slack_user_id &&\n      (!id || row.request_id === id)).sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 8);\n    return respond(mine.length ? mine.map((row) =>\n      row.request_id + ' · ' + label(row) + ' · ' + row.start_date + ' to ' + row.end_date + ' · ' + row.status +\n      (row.sync_status === 'PENDING' ? ' (calendar update pending)' : '')).join('\\n') : 'No matching requests were found.', 'READ');\n  }\n  if (job.command === '/team-calendar' || job.command === '/holidays') {\n    const holidays = job.command === '/holidays';\n    const dateParts = new Intl.DateTimeFormat('en-CA', {\n      timeZone: config.timeZone, year: 'numeric', month: '2-digit', day: '2-digit',\n    }).formatToParts(new Date(now));\n    const today = ['year', 'month', 'day'].map((type) => dateParts.find((part) => part.type === type).value).join('-');\n    const entries = activities.filter((row) => row.status === 'CONFIRMED' && row.sync_status === 'SYNCED' &&\n      (!holidays || row.activity_type === 'COMPANY_HOLIDAY')).map((row) => ({ ...row, title: escape(row.title) }));\n    if (!holidays) entries.push(...requests.filter((row) => row.status === 'APPROVED' && row.sync_status === 'SYNCED')\n      .map((row) => ({ ...row, title: escape(row.employee_name) + (row.request_type === 'WFH' ? ' · WFH' : ' · Out of office') })));\n    const upcoming = entries.filter((row) => row.end_date >= today)\n      .sort((a, b) => a.start_date.localeCompare(b.start_date)).slice(0, 12);\n    return respond(upcoming.length ? upcoming.map((row) => row.start_date + ' to ' + row.end_date + ' · ' + row.title).join('\\n') :\n      'No upcoming ' + (holidays ? 'company holidays' : 'team activities') + ' were found.', 'READ');\n  }\n  return respond('Use /help to see the WorkSync commands.');\n};\n })();\nconst job = $('Select ready job').first().json;\nconst config = {\n  domain: $env.WORKSYNC_COMPANY_DOMAIN,\n  teamId: $env.WORKSYNC_SLACK_TEAM_ID,\n  hrChannel: $env.WORKSYNC_HR_CHANNEL_ID,\n  teamChannel: $env.WORKSYNC_TEAM_CHANNEL_ID,\n  allowSelf: $env.WORKSYNC_ALLOW_SELF_APPROVAL,\n  timeZone: $env.GENERIC_TIMEZONE || 'UTC',\n};\nif (!/^[CG][A-Z0-9]{2,}$/.test(config.hrChannel ?? '') || !/^[CG][A-Z0-9]{2,}$/.test(config.teamChannel ?? '') ||\n    config.hrChannel === config.teamChannel || !config.domain) throw new Error('INVALID_WORKSYNC_CONFIG');\nconst input = $input.first().json;\nconst plan = createPlan({\n  job, config, slackUser: input.user ?? input, mail: input.mail, now: new Date().toISOString(),\n  employees: $('Collect employee roster').first().json.rows,\n  requests: $('Collect requests').first().json.rows,\n  activities: $('Collect activities').first().json.rows,\n});\nif (plan.row) plan.row.last_job_id = job.id;\nreturn [{ json: { plan } }];\n"
+      },
+      "name": "Build decision plan",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "id": "1ab7b124-dbaf-4b75-a6ce-bf5f45697f05",
+      "position": [
+        960,
+        720
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: $input.first().json.plan }];"
+      },
+      "name": "Decision plan",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "id": "be19c164-6c23-4035-abc1-bbdb1b7464b3",
+      "position": [
+        1200,
+        720
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ Boolean($('Decision plan').first().json.entity && ($('Decision plan').first().json.entity === 'REQUEST' ?\n  $('Collect requests').first().json.rows.find(row => row.request_id === $('Decision plan').first().json.reference) :\n  $('Collect activities').first().json.rows.find(row => row.activity_id === $('Decision plan').first().json.reference))?.last_job_id > $('Select ready job').first().json.id) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "name": "Superseded by a newer job?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "id": "750a26dd-1e6b-429a-a5b1-254d6551b73f",
+      "position": [
+        0,
+        960
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "row",
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "value": "WorkSync Jobs",
+          "mode": "name"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "eq",
+              "keyValue": "={{ $('Select ready job').first().json.id }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "state": "DONE",
+            "outcome": "SUPERSEDED",
+            "payload": "",
+            "plan": "",
+            "completed_at": "={{ new Date().toISOString() }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "job_key",
+              "displayName": "job_key",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "source",
+              "displayName": "source",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "command",
+              "displayName": "command",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "actor",
+              "displayName": "actor",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "payload",
+              "displayName": "payload",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "thread_id",
+              "displayName": "thread_id",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "state",
+              "displayName": "state",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "attempts",
+              "displayName": "attempts",
+              "type": "number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "notified",
+              "displayName": "notified",
+              "type": "number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "stage",
+              "displayName": "stage",
+              "type": "number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "due_at",
+              "displayName": "due_at",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "plan",
+              "displayName": "plan",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "outcome",
+              "displayName": "outcome",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "reference",
+              "displayName": "reference",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "decision_actor",
+              "displayName": "decision_actor",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "calendar_event_id",
+              "displayName": "calendar_event_id",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "completed_at",
+              "displayName": "completed_at",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "last_error",
+              "displayName": "last_error",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "name": "Record superseded job",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "id": "a5ef0ff3-32c4-45e4-af49-df01b96b1329",
+      "position": [
+        240,
+        960
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "row",
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "value": "WorkSync Jobs",
+          "mode": "name"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "eq",
+              "keyValue": "={{ $('Select ready job').first().json.id }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "plan": "={{ JSON.stringify($('Decision plan').first().json) }}",
+            "payload": "",
+            "outcome": "={{ $('Decision plan').first().json.outcome }}",
+            "reference": "={{ $('Decision plan').first().json.reference }}",
+            "decision_actor": "={{ $('Decision plan').first().json.decision_actor }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "job_key",
+              "displayName": "job_key",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "source",
+              "displayName": "source",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "command",
+              "displayName": "command",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "actor",
+              "displayName": "actor",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "payload",
+              "displayName": "payload",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "thread_id",
+              "displayName": "thread_id",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "state",
+              "displayName": "state",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "attempts",
+              "displayName": "attempts",
+              "type": "number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "notified",
+              "displayName": "notified",
+              "type": "number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "stage",
+              "displayName": "stage",
+              "type": "number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "due_at",
+              "displayName": "due_at",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "plan",
+              "displayName": "plan",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "outcome",
+              "displayName": "outcome",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "reference",
+              "displayName": "reference",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "decision_actor",
+              "displayName": "decision_actor",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "calendar_event_id",
+              "displayName": "calendar_event_id",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "completed_at",
+              "displayName": "completed_at",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "last_error",
+              "displayName": "last_error",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "name": "Save decision plan",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "id": "b46c59dd-b8cd-4307-ab06-5ac815ad4dc9",
+      "position": [
+        480,
+        960
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ Boolean($('Decision plan').first().json.entity) && ($('Select ready job').first().json.stage ?? 0) < 1 }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "name": "Entity write required?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "id": "bf697e78-cd37-4b84-a2df-45d29f47a55f",
+      "position": [
+        720,
+        960
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "renameOutput": true,
+              "outputKey": "REQUEST",
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $('Decision plan').first().json.entity }}",
+                    "rightValue": "REQUEST",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "renameOutput": true,
+              "outputKey": "ACTIVITY",
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $('Decision plan').first().json.entity }}",
+                    "rightValue": "ACTIVITY",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra"
+        }
+      },
+      "name": "Choose entity table",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "id": "51b240bc-7bd5-4fb3-a3f7-49d29fae3e3b",
+      "position": [
+        960,
+        960
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "row",
+        "operation": "upsert",
+        "dataTableId": {
+          "__rl": true,
+          "value": "WorkSync LeaveRequests",
+          "mode": "name"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "request_id",
+              "condition": "eq",
+              "keyValue": "={{ $('Decision plan').first().json.reference }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "request_id": "={{ $('Decision plan').first().json.row.request_id }}",
+            "slack_user_id": "={{ $('Decision plan').first().json.row.slack_user_id }}",
+            "employee_name": "={{ $('Decision plan').first().json.row.employee_name }}",
+            "request_type": "={{ $('Decision plan').first().json.row.request_type }}",
+            "start_date": "={{ $('Decision plan').first().json.row.start_date }}",
+            "end_date": "={{ $('Decision plan').first().json.row.end_date }}",
+            "leave_type": "={{ $('Decision plan').first().json.row.leave_type }}",
+            "reason": "={{ $('Decision plan').first().json.row.reason }}",
+            "status": "={{ $('Decision plan').first().json.row.status }}",
+            "approver_slack_user_id": "={{ $('Decision plan').first().json.row.approver_slack_user_id }}",
+            "created_at": "={{ $('Decision plan').first().json.row.created_at }}",
+            "approved_at": "={{ $('Decision plan').first().json.row.approved_at }}",
+            "calendar_event_id": "={{ $('Decision plan').first().json.row.calendar_event_id }}",
+            "sync_status": "={{ $('Decision plan').first().json.row.sync_status }}",
+            "last_job_id": "={{ $('Decision plan').first().json.row.last_job_id }}",
+            "last_change_at": "={{ $('Decision plan').first().json.row.last_change_at }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "request_id",
+              "displayName": "request_id",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "slack_user_id",
+              "displayName": "slack_user_id",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "employee_name",
+              "displayName": "employee_name",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "request_type",
+              "displayName": "request_type",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "start_date",
+              "displayName": "start_date",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "end_date",
+              "displayName": "end_date",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "leave_type",
+              "displayName": "leave_type",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "reason",
+              "displayName": "reason",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "approver_slack_user_id",
+              "displayName": "approver_slack_user_id",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "created_at",
+              "displayName": "created_at",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "approved_at",
+              "displayName": "approved_at",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "calendar_event_id",
+              "displayName": "calendar_event_id",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "sync_status",
+              "displayName": "sync_status",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "last_job_id",
+              "displayName": "last_job_id",
+              "type": "number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "last_change_at",
+              "displayName": "last_change_at",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "name": "Save request state",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "id": "5131b910-d0a7-4256-abb9-cb5ff655c298",
+      "position": [
+        1200,
+        960
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "row",
+        "operation": "upsert",
+        "dataTableId": {
+          "__rl": true,
+          "value": "WorkSync Activities",
+          "mode": "name"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "activity_id",
+              "condition": "eq",
+              "keyValue": "={{ $('Decision plan').first().json.reference }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "activity_id": "={{ $('Decision plan').first().json.row.activity_id }}",
+            "activity_type": "={{ $('Decision plan').first().json.row.activity_type }}",
+            "title": "={{ $('Decision plan').first().json.row.title }}",
+            "description": "={{ $('Decision plan').first().json.row.description }}",
+            "start_date": "={{ $('Decision plan').first().json.row.start_date }}",
+            "end_date": "={{ $('Decision plan').first().json.row.end_date }}",
+            "status": "={{ $('Decision plan').first().json.row.status }}",
+            "source_email_id": "={{ $('Decision plan').first().json.row.source_email_id }}",
+            "calendar_event_id": "={{ $('Decision plan').first().json.row.calendar_event_id }}",
+            "sync_status": "={{ $('Decision plan').first().json.row.sync_status }}",
+            "last_job_id": "={{ $('Decision plan').first().json.row.last_job_id }}",
+            "last_change_at": "={{ $('Decision plan').first().json.row.last_change_at }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "activity_id",
+              "displayName": "activity_id",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "activity_type",
+              "displayName": "activity_type",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "title",
+              "displayName": "title",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "description",
+              "displayName": "description",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "start_date",
+              "displayName": "start_date",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "end_date",
+              "displayName": "end_date",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "source_email_id",
+              "displayName": "source_email_id",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "calendar_event_id",
+              "displayName": "calendar_event_id",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "sync_status",
+              "displayName": "sync_status",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "last_job_id",
+              "displayName": "last_job_id",
+              "type": "number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "last_change_at",
+              "displayName": "last_change_at",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "name": "Save activity state",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "id": "dd7336ec-9304-4e18-a4ac-2c200b4b9276",
+      "position": [
+        0,
+        1200
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "row",
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "value": "WorkSync Jobs",
+          "mode": "name"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "eq",
+              "keyValue": "={{ $('Select ready job').first().json.id }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "stage": 1
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "job_key",
+              "displayName": "job_key",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "source",
+              "displayName": "source",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "command",
+              "displayName": "command",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "actor",
+              "displayName": "actor",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "payload",
+              "displayName": "payload",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "thread_id",
+              "displayName": "thread_id",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "state",
+              "displayName": "state",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "attempts",
+              "displayName": "attempts",
+              "type": "number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "notified",
+              "displayName": "notified",
+              "type": "number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "stage",
+              "displayName": "stage",
+              "type": "number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "due_at",
+              "displayName": "due_at",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "plan",
+              "displayName": "plan",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "outcome",
+              "displayName": "outcome",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "reference",
+              "displayName": "reference",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "decision_actor",
+              "displayName": "decision_actor",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "calendar_event_id",
+              "displayName": "calendar_event_id",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "completed_at",
+              "displayName": "completed_at",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "last_error",
+              "displayName": "last_error",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "name": "Checkpoint entity write",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "id": "31881910-49e9-42a7-acb2-8f1cd5e8489f",
+      "position": [
+        240,
+        1200
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ Boolean($('Decision plan').first().json.event) && ($('Select ready job').first().json.stage ?? 0) < 2 }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "name": "Calendar sync required?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "id": "f46d5354-8628-4cbd-ac09-46a2fa54a070",
+      "position": [
+        480,
+        1200
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: $('Decision plan').first().json.event }];"
+      },
+      "name": "Prepare Calendar sync",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "id": "5841b5b1-80fa-4a75-a39a-4794ec4d005b",
+      "position": [
+        720,
+        1200
+      ]
+    },
+    {
+      "parameters": {
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "value": "={{ $env.WORKSYNC_CALENDAR_WORKFLOW_ID }}",
+          "mode": "id"
+        },
+        "mode": "once",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "name": "Synchronize Calendar",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "id": "d6c5d4d6-8911-4e61-a94c-29b8e6ac9e88",
+      "position": [
+        960,
+        1200
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: { ...$('Decision plan').first().json.row, calendar_event_id: $input.first().json.calendar_event_id, sync_status: 'SYNCED' } }];"
+      },
+      "name": "Calendar checkpoint row",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "id": "70655d1c-62c4-4cc8-a736-dcc7ef6b1367",
+      "position": [
+        1200,
+        1200
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "renameOutput": true,
+              "outputKey": "REQUEST",
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $('Decision plan').first().json.entity }}",
+                    "rightValue": "REQUEST",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "renameOutput": true,
+              "outputKey": "ACTIVITY",
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $('Decision plan').first().json.entity }}",
+                    "rightValue": "ACTIVITY",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra"
+        }
+      },
+      "name": "Choose synchronized entity",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "id": "203a9f1f-20b7-4be7-a170-024318be1c3f",
+      "position": [
+        0,
+        1440
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "row",
+        "operation": "upsert",
+        "dataTableId": {
+          "__rl": true,
+          "value": "WorkSync LeaveRequests",
+          "mode": "name"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "request_id",
+              "condition": "eq",
+              "keyValue": "={{ $('Decision plan').first().json.reference }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "request_id": "={{ $('Calendar checkpoint row').first().json.request_id }}",
+            "slack_user_id": "={{ $('Calendar checkpoint row').first().json.slack_user_id }}",
+            "employee_name": "={{ $('Calendar checkpoint row').first().json.employee_name }}",
+            "request_type": "={{ $('Calendar checkpoint row').first().json.request_type }}",
+            "start_date": "={{ $('Calendar checkpoint row').first().json.start_date }}",
+            "end_date": "={{ $('Calendar checkpoint row').first().json.end_date }}",
+            "leave_type": "={{ $('Calendar checkpoint row').first().json.leave_type }}",
+            "reason": "={{ $('Calendar checkpoint row').first().json.reason }}",
+            "status": "={{ $('Calendar checkpoint row').first().json.status }}",
+            "approver_slack_user_id": "={{ $('Calendar checkpoint row').first().json.approver_slack_user_id }}",
+            "created_at": "={{ $('Calendar checkpoint row').first().json.created_at }}",
+            "approved_at": "={{ $('Calendar checkpoint row').first().json.approved_at }}",
+            "calendar_event_id": "={{ $('Calendar checkpoint row').first().json.calendar_event_id }}",
+            "sync_status": "={{ $('Calendar checkpoint row').first().json.sync_status }}",
+            "last_job_id": "={{ $('Calendar checkpoint row').first().json.last_job_id }}",
+            "last_change_at": "={{ $('Calendar checkpoint row').first().json.last_change_at }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "request_id",
+              "displayName": "request_id",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "slack_user_id",
+              "displayName": "slack_user_id",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "employee_name",
+              "displayName": "employee_name",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "request_type",
+              "displayName": "request_type",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "start_date",
+              "displayName": "start_date",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "end_date",
+              "displayName": "end_date",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "leave_type",
+              "displayName": "leave_type",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "reason",
+              "displayName": "reason",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "approver_slack_user_id",
+              "displayName": "approver_slack_user_id",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "created_at",
+              "displayName": "created_at",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "approved_at",
+              "displayName": "approved_at",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "calendar_event_id",
+              "displayName": "calendar_event_id",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "sync_status",
+              "displayName": "sync_status",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "last_job_id",
+              "displayName": "last_job_id",
+              "type": "number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "last_change_at",
+              "displayName": "last_change_at",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "name": "Save Calendar ID on request",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "id": "9fd4862a-94c4-460e-aaf4-ea93711b2fce",
+      "position": [
+        240,
+        1440
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "row",
+        "operation": "upsert",
+        "dataTableId": {
+          "__rl": true,
+          "value": "WorkSync Activities",
+          "mode": "name"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "activity_id",
+              "condition": "eq",
+              "keyValue": "={{ $('Decision plan').first().json.reference }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "activity_id": "={{ $('Calendar checkpoint row').first().json.activity_id }}",
+            "activity_type": "={{ $('Calendar checkpoint row').first().json.activity_type }}",
+            "title": "={{ $('Calendar checkpoint row').first().json.title }}",
+            "description": "={{ $('Calendar checkpoint row').first().json.description }}",
+            "start_date": "={{ $('Calendar checkpoint row').first().json.start_date }}",
+            "end_date": "={{ $('Calendar checkpoint row').first().json.end_date }}",
+            "status": "={{ $('Calendar checkpoint row').first().json.status }}",
+            "source_email_id": "={{ $('Calendar checkpoint row').first().json.source_email_id }}",
+            "calendar_event_id": "={{ $('Calendar checkpoint row').first().json.calendar_event_id }}",
+            "sync_status": "={{ $('Calendar checkpoint row').first().json.sync_status }}",
+            "last_job_id": "={{ $('Calendar checkpoint row').first().json.last_job_id }}",
+            "last_change_at": "={{ $('Calendar checkpoint row').first().json.last_change_at }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "activity_id",
+              "displayName": "activity_id",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "activity_type",
+              "displayName": "activity_type",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "title",
+              "displayName": "title",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "description",
+              "displayName": "description",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "start_date",
+              "displayName": "start_date",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "end_date",
+              "displayName": "end_date",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "source_email_id",
+              "displayName": "source_email_id",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "calendar_event_id",
+              "displayName": "calendar_event_id",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "sync_status",
+              "displayName": "sync_status",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "last_job_id",
+              "displayName": "last_job_id",
+              "type": "number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "last_change_at",
+              "displayName": "last_change_at",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "name": "Save Calendar ID on activity",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "id": "3a8f5268-51ff-499e-a236-d988c7aeee3e",
+      "position": [
+        480,
+        1440
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "row",
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "value": "WorkSync Jobs",
+          "mode": "name"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "eq",
+              "keyValue": "={{ $('Select ready job').first().json.id }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "stage": 2,
+            "calendar_event_id": "={{ $('Calendar checkpoint row').first().json.calendar_event_id }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "job_key",
+              "displayName": "job_key",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "source",
+              "displayName": "source",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "command",
+              "displayName": "command",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "actor",
+              "displayName": "actor",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "payload",
+              "displayName": "payload",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "thread_id",
+              "displayName": "thread_id",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "state",
+              "displayName": "state",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "attempts",
+              "displayName": "attempts",
+              "type": "number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "notified",
+              "displayName": "notified",
+              "type": "number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "stage",
+              "displayName": "stage",
+              "type": "number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "due_at",
+              "displayName": "due_at",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "plan",
+              "displayName": "plan",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "outcome",
+              "displayName": "outcome",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "reference",
+              "displayName": "reference",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "decision_actor",
+              "displayName": "decision_actor",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "calendar_event_id",
+              "displayName": "calendar_event_id",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "completed_at",
+              "displayName": "completed_at",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "last_error",
+              "displayName": "last_error",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "name": "Checkpoint Calendar sync",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "id": "d22ac9f0-3da8-40a3-ab23-3a2254ae4071",
+      "position": [
+        720,
+        1440
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: { failure: 'Slack profile lookup failed' } }];"
+      },
+      "name": "Slack profile lookup failed",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "id": "4773cb78-8993-4a8a-ac89-410e99560e38",
+      "position": [
+        960,
+        1440
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: { failure: 'Calendar synchronization failed' } }];"
+      },
+      "name": "Calendar synchronization failed",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "id": "9957f897-2364-4832-a8cf-7d8d1fac5e94",
+      "position": [
+        1200,
+        1440
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: { failure: 'Gmail lookup failed' } }];"
+      },
+      "name": "Gmail lookup failed",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "id": "047fcb9b-42ec-44ef-a1b7-905f6618e453",
+      "position": [
+        0,
+        1680
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: { failure: 'Slack notification failed' } }];"
+      },
+      "name": "Slack notification failed",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "id": "f7412496-8d19-4944-adc1-504d8336779f",
+      "position": [
+        240,
+        1680
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "row",
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "value": "WorkSync Jobs",
+          "mode": "name"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "eq",
+              "keyValue": "={{ $('Select ready job').first().json.id }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "last_error": "={{ $json.failure }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "job_key",
+              "displayName": "job_key",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "source",
+              "displayName": "source",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "command",
+              "displayName": "command",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "actor",
+              "displayName": "actor",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "payload",
+              "displayName": "payload",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "thread_id",
+              "displayName": "thread_id",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "state",
+              "displayName": "state",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "attempts",
+              "displayName": "attempts",
+              "type": "number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "notified",
+              "displayName": "notified",
+              "type": "number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "stage",
+              "displayName": "stage",
+              "type": "number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "due_at",
+              "displayName": "due_at",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "plan",
+              "displayName": "plan",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "outcome",
+              "displayName": "outcome",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "reference",
+              "displayName": "reference",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "decision_actor",
+              "displayName": "decision_actor",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "calendar_event_id",
+              "displayName": "calendar_event_id",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "completed_at",
+              "displayName": "completed_at",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "last_error",
+              "displayName": "last_error",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "name": "Record retryable failure",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "id": "ff4104eb-d4cd-4205-ade9-b4528f9aeeac",
+      "position": [
+        480,
+        1680
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $('Select ready job').first().json.source === 'GMAIL' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "name": "Gmail dead letter?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "id": "fdcc6825-a9d6-4b09-a17d-bbc9d5d507ce",
+      "position": [
+        720,
+        1680
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "row",
+        "operation": "upsert",
+        "dataTableId": {
+          "__rl": true,
+          "value": "WorkSync ProcessedEmails",
+          "mode": "name"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "gmail_message_id",
+              "condition": "eq",
+              "keyValue": "={{ $('Select ready job').first().json.job_key.slice(6) }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "gmail_message_id": "={{ $('Select ready job').first().json.job_key.slice(6) }}",
+            "thread_id": "={{ $('Select ready job').first().json.thread_id || '' }}",
+            "classification": "={{ ($('Select ready job').first().json.plan ? JSON.parse($('Select ready job').first().json.plan).classification : '') || 'OTHER' }}",
+            "processing_status": "DEAD",
+            "processed_at": "={{ new Date().toISOString() }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "gmail_message_id",
+              "displayName": "gmail_message_id",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "thread_id",
+              "displayName": "thread_id",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "classification",
+              "displayName": "classification",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "processing_status",
+              "displayName": "processing_status",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "processed_at",
+              "displayName": "processed_at",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "name": "Record failed email",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "id": "1437e2ae-5379-4725-a37c-7d56b33b4580",
+      "position": [
+        960,
+        1680
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $('Select ready job').first().json.source === 'GMAIL' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "name": "Gmail superseded?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "id": "001c26a5-1161-48bb-a05f-f3b475e7ee47",
+      "position": [
+        1200,
+        1680
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "row",
+        "operation": "upsert",
+        "dataTableId": {
+          "__rl": true,
+          "value": "WorkSync ProcessedEmails",
+          "mode": "name"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "gmail_message_id",
+              "condition": "eq",
+              "keyValue": "={{ $('Select ready job').first().json.job_key.slice(6) }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "gmail_message_id": "={{ $('Select ready job').first().json.job_key.slice(6) }}",
+            "thread_id": "={{ $('Decision plan').first().json.thread_id || '' }}",
+            "classification": "={{ $('Decision plan').first().json.classification || 'OTHER' }}",
+            "processing_status": "SUPERSEDED",
+            "processed_at": "={{ new Date().toISOString() }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "gmail_message_id",
+              "displayName": "gmail_message_id",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "thread_id",
+              "displayName": "thread_id",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "classification",
+              "displayName": "classification",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "processing_status",
+              "displayName": "processing_status",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "processed_at",
+              "displayName": "processed_at",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "name": "Record superseded email",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "id": "94c6465d-8b22-44d6-a0d0-217a83a3c603",
+      "position": [
+        0,
+        1920
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ ($('Select ready job').first().json.notified ?? 0) <= 0 && Boolean($('Decision plan').first().json.messages[0]) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "name": "Send Notification 1?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "id": "488c5e68-2972-4f8e-afef-8b48686dfea1",
+      "position": [
+        240,
+        1920
+      ]
+    },
+    {
+      "parameters": {
+        "authentication": "accessToken",
+        "resource": "message",
+        "operation": "post",
+        "select": "={{ /^[UW]/.test($('Decision plan').first().json.messages[0].target) ? 'user' : 'channel' }}",
+        "user": {
+          "__rl": true,
+          "value": "={{ $('Decision plan').first().json.messages[0].target }}",
+          "mode": "id"
+        },
+        "channelId": {
+          "__rl": true,
+          "value": "={{ $('Decision plan').first().json.messages[0].target }}",
+          "mode": "id"
+        },
+        "messageType": "={{ $('Decision plan').first().json.messages[0].blocks ? 'block' : 'text' }}",
+        "text": "={{ $('Decision plan').first().json.messages[0].text }}",
+        "blocksUi": "={{ JSON.stringify({ blocks: $('Decision plan').first().json.messages[0].blocks }) }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false,
+          "unfurl_links": false,
+          "unfurl_media": false
+        }
+      },
+      "name": "Notification 1",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "id": "da21944b-ea50-4688-a3cc-a0aad256e02b",
+      "position": [
+        480,
+        1920
+      ],
+      "credentials": {
+        "slackApi": {
+          "id": "REPLACE_slackApi",
+          "name": "WorkSync Slack Bot"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "resource": "row",
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "value": "WorkSync Jobs",
+          "mode": "name"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "eq",
+              "keyValue": "={{ $('Select ready job').first().json.id }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "notified": 1
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "job_key",
+              "displayName": "job_key",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "source",
+              "displayName": "source",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "command",
+              "displayName": "command",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "actor",
+              "displayName": "actor",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "payload",
+              "displayName": "payload",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "thread_id",
+              "displayName": "thread_id",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "state",
+              "displayName": "state",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "attempts",
+              "displayName": "attempts",
+              "type": "number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "notified",
+              "displayName": "notified",
+              "type": "number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "stage",
+              "displayName": "stage",
+              "type": "number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "due_at",
+              "displayName": "due_at",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "plan",
+              "displayName": "plan",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "outcome",
+              "displayName": "outcome",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "reference",
+              "displayName": "reference",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "decision_actor",
+              "displayName": "decision_actor",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "calendar_event_id",
+              "displayName": "calendar_event_id",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "completed_at",
+              "displayName": "completed_at",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "last_error",
+              "displayName": "last_error",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "name": "Checkpoint Notification 1",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "id": "3b271b89-63e0-4300-a766-5f5a94855964",
+      "position": [
+        720,
+        1920
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ ($('Select ready job').first().json.notified ?? 0) <= 1 && Boolean($('Decision plan').first().json.messages[1]) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "name": "Send Notification 2?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "id": "501c08ed-196a-4c16-ace7-588d92769c98",
+      "position": [
+        960,
+        1920
+      ]
+    },
+    {
+      "parameters": {
+        "authentication": "accessToken",
+        "resource": "message",
+        "operation": "post",
+        "select": "={{ /^[UW]/.test($('Decision plan').first().json.messages[1].target) ? 'user' : 'channel' }}",
+        "user": {
+          "__rl": true,
+          "value": "={{ $('Decision plan').first().json.messages[1].target }}",
+          "mode": "id"
+        },
+        "channelId": {
+          "__rl": true,
+          "value": "={{ $('Decision plan').first().json.messages[1].target }}",
+          "mode": "id"
+        },
+        "messageType": "={{ $('Decision plan').first().json.messages[1].blocks ? 'block' : 'text' }}",
+        "text": "={{ $('Decision plan').first().json.messages[1].text }}",
+        "blocksUi": "={{ JSON.stringify({ blocks: $('Decision plan').first().json.messages[1].blocks }) }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false,
+          "unfurl_links": false,
+          "unfurl_media": false
+        }
+      },
+      "name": "Notification 2",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "id": "1b99b166-e3b0-4ecf-a022-fb727c3d2520",
+      "position": [
+        1200,
+        1920
+      ],
+      "credentials": {
+        "slackApi": {
+          "id": "REPLACE_slackApi",
+          "name": "WorkSync Slack Bot"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "resource": "row",
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "value": "WorkSync Jobs",
+          "mode": "name"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "eq",
+              "keyValue": "={{ $('Select ready job').first().json.id }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "notified": 2
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "job_key",
+              "displayName": "job_key",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "source",
+              "displayName": "source",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "command",
+              "displayName": "command",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "actor",
+              "displayName": "actor",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "payload",
+              "displayName": "payload",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "thread_id",
+              "displayName": "thread_id",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "state",
+              "displayName": "state",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "attempts",
+              "displayName": "attempts",
+              "type": "number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "notified",
+              "displayName": "notified",
+              "type": "number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "stage",
+              "displayName": "stage",
+              "type": "number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "due_at",
+              "displayName": "due_at",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "plan",
+              "displayName": "plan",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "outcome",
+              "displayName": "outcome",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "reference",
+              "displayName": "reference",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "decision_actor",
+              "displayName": "decision_actor",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "calendar_event_id",
+              "displayName": "calendar_event_id",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "completed_at",
+              "displayName": "completed_at",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "last_error",
+              "displayName": "last_error",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "name": "Checkpoint Notification 2",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "id": "7e350d12-a831-4a98-a5ab-b9c1f4a8e242",
+      "position": [
+        0,
+        2160
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ ($('Select ready job').first().json.notified ?? 0) <= 2 && Boolean($('Decision plan').first().json.messages[2]) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "name": "Send Notification 3?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "id": "347abf24-ca53-423c-a460-1989f1479fc9",
+      "position": [
+        240,
+        2160
+      ]
+    },
+    {
+      "parameters": {
+        "authentication": "accessToken",
+        "resource": "message",
+        "operation": "post",
+        "select": "={{ /^[UW]/.test($('Decision plan').first().json.messages[2].target) ? 'user' : 'channel' }}",
+        "user": {
+          "__rl": true,
+          "value": "={{ $('Decision plan').first().json.messages[2].target }}",
+          "mode": "id"
+        },
+        "channelId": {
+          "__rl": true,
+          "value": "={{ $('Decision plan').first().json.messages[2].target }}",
+          "mode": "id"
+        },
+        "messageType": "={{ $('Decision plan').first().json.messages[2].blocks ? 'block' : 'text' }}",
+        "text": "={{ $('Decision plan').first().json.messages[2].text }}",
+        "blocksUi": "={{ JSON.stringify({ blocks: $('Decision plan').first().json.messages[2].blocks }) }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false,
+          "unfurl_links": false,
+          "unfurl_media": false
+        }
+      },
+      "name": "Notification 3",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "id": "6bb9a394-3b12-44a8-a1c2-eaa7171c288e",
+      "position": [
+        480,
+        2160
+      ],
+      "credentials": {
+        "slackApi": {
+          "id": "REPLACE_slackApi",
+          "name": "WorkSync Slack Bot"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "resource": "row",
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "value": "WorkSync Jobs",
+          "mode": "name"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "eq",
+              "keyValue": "={{ $('Select ready job').first().json.id }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "notified": 3
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "job_key",
+              "displayName": "job_key",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "source",
+              "displayName": "source",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "command",
+              "displayName": "command",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "actor",
+              "displayName": "actor",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "payload",
+              "displayName": "payload",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "thread_id",
+              "displayName": "thread_id",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "state",
+              "displayName": "state",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "attempts",
+              "displayName": "attempts",
+              "type": "number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "notified",
+              "displayName": "notified",
+              "type": "number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "stage",
+              "displayName": "stage",
+              "type": "number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "due_at",
+              "displayName": "due_at",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "plan",
+              "displayName": "plan",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "outcome",
+              "displayName": "outcome",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "reference",
+              "displayName": "reference",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "decision_actor",
+              "displayName": "decision_actor",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "calendar_event_id",
+              "displayName": "calendar_event_id",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "completed_at",
+              "displayName": "completed_at",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "last_error",
+              "displayName": "last_error",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "name": "Checkpoint Notification 3",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "id": "d467236f-f9bc-4548-a20c-c9054e7796e4",
+      "position": [
+        720,
+        2160
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "row",
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "value": "WorkSync Jobs",
+          "mode": "name"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "eq",
+              "keyValue": "={{ $('Select ready job').first().json.id }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "state": "DONE",
+            "completed_at": "={{ new Date().toISOString() }}",
+            "last_error": "",
+            "plan": "",
+            "payload": ""
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "job_key",
+              "displayName": "job_key",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "source",
+              "displayName": "source",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "command",
+              "displayName": "command",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "actor",
+              "displayName": "actor",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "payload",
+              "displayName": "payload",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "thread_id",
+              "displayName": "thread_id",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "state",
+              "displayName": "state",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "attempts",
+              "displayName": "attempts",
+              "type": "number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "notified",
+              "displayName": "notified",
+              "type": "number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "stage",
+              "displayName": "stage",
+              "type": "number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "due_at",
+              "displayName": "due_at",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "plan",
+              "displayName": "plan",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "outcome",
+              "displayName": "outcome",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "reference",
+              "displayName": "reference",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "decision_actor",
+              "displayName": "decision_actor",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "calendar_event_id",
+              "displayName": "calendar_event_id",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "completed_at",
+              "displayName": "completed_at",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "last_error",
+              "displayName": "last_error",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "name": "Complete and retain audit",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "id": "f30d575e-6c9d-4ca5-ab04-4dba66760253",
+      "position": [
+        960,
+        2160
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $('Select ready job').first().json.source === 'GMAIL' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "name": "Gmail audit required?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "id": "fc198c21-6075-4c23-ae77-b1e2820f6aba",
+      "position": [
+        1200,
+        2160
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "row",
+        "operation": "upsert",
+        "dataTableId": {
+          "__rl": true,
+          "value": "WorkSync ProcessedEmails",
+          "mode": "name"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "gmail_message_id",
+              "condition": "eq",
+              "keyValue": "={{ $('Select ready job').first().json.job_key.slice(6) }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "gmail_message_id": "={{ $('Select ready job').first().json.job_key.slice(6) }}",
+            "thread_id": "={{ $('Decision plan').first().json.thread_id || '' }}",
+            "classification": "={{ $('Decision plan').first().json.classification || 'OTHER' }}",
+            "processing_status": "={{ $('Decision plan').first().json.outcome }}",
+            "processed_at": "={{ new Date().toISOString() }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "gmail_message_id",
+              "displayName": "gmail_message_id",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "thread_id",
+              "displayName": "thread_id",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "classification",
+              "displayName": "classification",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "processing_status",
+              "displayName": "processing_status",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "processed_at",
+              "displayName": "processed_at",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "name": "Record processed email",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "id": "33e0b66c-2ca9-4a04-a568-0902a703e855",
+      "position": [
+        0,
+        2400
+      ]
+    }
+  ],
+  "connections": {
+    "Process one queued job": {
+      "main": [
+        [
+          {
+            "node": "Read open queue",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read open queue": {
+      "main": [
+        [
+          {
+            "node": "Select ready job",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Select ready job": {
+      "main": [
+        [
+          {
+            "node": "Read matching deliveries",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read matching deliveries": {
+      "main": [
+        [
+          {
+            "node": "Check earlier delivery",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check earlier delivery": {
+      "main": [
+        [
+          {
+            "node": "Duplicate delivery?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Duplicate delivery?": {
+      "main": [
+        [
+          {
+            "node": "Record duplicate",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Attempts exhausted?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Attempts exhausted?": {
+      "main": [
+        [
+          {
+            "node": "Gmail dead letter?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reserve retry window",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gmail dead letter?": {
+      "main": [
+        [
+          {
+            "node": "Record failed email",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Record dead letter",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Record failed email": {
+      "main": [
+        [
+          {
+            "node": "Record dead letter",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reserve retry window": {
+      "main": [
+        [
+          {
+            "node": "Read employee roster",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read employee roster": {
+      "main": [
+        [
+          {
+            "node": "Collect employee roster",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Collect employee roster": {
+      "main": [
+        [
+          {
+            "node": "Read requests",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read requests": {
+      "main": [
+        [
+          {
+            "node": "Collect requests",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Collect requests": {
+      "main": [
+        [
+          {
+            "node": "Read activities",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read activities": {
+      "main": [
+        [
+          {
+            "node": "Collect activities",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Collect activities": {
+      "main": [
+        [
+          {
+            "node": "Already planned?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Already planned?": {
+      "main": [
+        [
+          {
+            "node": "Use stored plan",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Slack source?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Use stored plan": {
+      "main": [
+        [
+          {
+            "node": "Decision plan",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Slack source?": {
+      "main": [
+        [
+          {
+            "node": "Verify Slack user profile",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prepare Gmail lookup",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify Slack user profile": {
+      "main": [
+        [
+          {
+            "node": "Build decision plan",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Slack profile lookup failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build decision plan": {
+      "main": [
+        [
+          {
+            "node": "Decision plan",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Slack profile lookup failed": {
+      "main": [
+        [
+          {
+            "node": "Record retryable failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Gmail lookup": {
+      "main": [
+        [
+          {
+            "node": "Extract and verify Gmail activity",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract and verify Gmail activity": {
+      "main": [
+        [
+          {
+            "node": "Build decision plan",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Gmail lookup failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gmail lookup failed": {
+      "main": [
+        [
+          {
+            "node": "Record retryable failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Decision plan": {
+      "main": [
+        [
+          {
+            "node": "Superseded by a newer job?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Superseded by a newer job?": {
+      "main": [
+        [
+          {
+            "node": "Gmail superseded?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Save decision plan",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gmail superseded?": {
+      "main": [
+        [
+          {
+            "node": "Record superseded email",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Record superseded job",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Record superseded email": {
+      "main": [
+        [
+          {
+            "node": "Record superseded job",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save decision plan": {
+      "main": [
+        [
+          {
+            "node": "Entity write required?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Entity write required?": {
+      "main": [
+        [
+          {
+            "node": "Choose entity table",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Calendar sync required?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Choose entity table": {
+      "main": [
+        [
+          {
+            "node": "Save request state",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Save activity state",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save request state": {
+      "main": [
+        [
+          {
+            "node": "Checkpoint entity write",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save activity state": {
+      "main": [
+        [
+          {
+            "node": "Checkpoint entity write",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Checkpoint entity write": {
+      "main": [
+        [
+          {
+            "node": "Calendar sync required?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Calendar sync required?": {
+      "main": [
+        [
+          {
+            "node": "Prepare Calendar sync",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send Notification 1?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Calendar sync": {
+      "main": [
+        [
+          {
+            "node": "Synchronize Calendar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Synchronize Calendar": {
+      "main": [
+        [
+          {
+            "node": "Calendar checkpoint row",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Calendar synchronization failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Calendar checkpoint row": {
+      "main": [
+        [
+          {
+            "node": "Choose synchronized entity",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Calendar synchronization failed": {
+      "main": [
+        [
+          {
+            "node": "Record retryable failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Choose synchronized entity": {
+      "main": [
+        [
+          {
+            "node": "Save Calendar ID on request",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Save Calendar ID on activity",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Calendar ID on request": {
+      "main": [
+        [
+          {
+            "node": "Checkpoint Calendar sync",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Calendar ID on activity": {
+      "main": [
+        [
+          {
+            "node": "Checkpoint Calendar sync",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Checkpoint Calendar sync": {
+      "main": [
+        [
+          {
+            "node": "Send Notification 1?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Notification 1?": {
+      "main": [
+        [
+          {
+            "node": "Notification 1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send Notification 2?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Notification 1": {
+      "main": [
+        [
+          {
+            "node": "Checkpoint Notification 1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Slack notification failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Slack notification failed": {
+      "main": [
+        [
+          {
+            "node": "Record retryable failure",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Record retryable failure",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Record retryable failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Checkpoint Notification 1": {
+      "main": [
+        [
+          {
+            "node": "Send Notification 2?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Notification 2?": {
+      "main": [
+        [
+          {
+            "node": "Notification 2",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send Notification 3?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Notification 2": {
+      "main": [
+        [
+          {
+            "node": "Checkpoint Notification 2",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Slack notification failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Checkpoint Notification 2": {
+      "main": [
+        [
+          {
+            "node": "Send Notification 3?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Notification 3?": {
+      "main": [
+        [
+          {
+            "node": "Notification 3",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Gmail audit required?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Notification 3": {
+      "main": [
+        [
+          {
+            "node": "Checkpoint Notification 3",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Slack notification failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Checkpoint Notification 3": {
+      "main": [
+        [
+          {
+            "node": "Gmail audit required?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gmail audit required?": {
+      "main": [
+        [
+          {
+            "node": "Record processed email",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Complete and retain audit",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Record processed email": {
+      "main": [
+        [
+          {
+            "node": "Complete and retain audit",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataErrorExecution": "none",
+    "saveDataSuccessExecution": "none",
+    "saveManualExecutions": false,
+    "saveExecutionProgress": false,
+    "executionTimeout": 24
+  },
+  "pinData": {},
+  "tags": []
+}
