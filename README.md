@@ -19,7 +19,7 @@ Native n8n nodes handle webhooks, routing, polling, data storage, Slack and Gmai
 
 ## Deploy on Render
 
-Use the [Render deployment guide](docs/render-deployment.md) for the Blueprint, managed PostgreSQL, HTTPS URLs and credential setup. The steps below also apply to a self-hosted instance.
+Use the [Render deployment guide](docs/render-deployment.md) for the paid setup or its [free pilot Blueprint](docs/render-deployment.md#deploy-a-free-pilot). The steps below also apply to a self-hosted instance.
 
 ## 1. Prepare n8n and the Data Tables
 

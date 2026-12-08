@@ -4,6 +4,17 @@ WorkSync runs on one paid Render Web Service using the official n8n image `docke
 
 The baseline is one 2 GB web instance (`1c-2g`), a small paid database (`0.1c-256mb`) with 5 GB storage, and the service disk. Review the billable resources in Render before applying the Blueprint. Paid compute avoids idle shutdown, which can cause Slack to miss its three-second response deadline and can interrupt scheduled work. Free PostgreSQL expires. The disk requires one web instance and adds a short interruption during redeploys. [Render pricing](https://render.com/pricing) · [Render n8n hosting guidance](https://render.com/docs/deploy-n8n)
 
+## Deploy a free pilot
+
+For a short pilot, use [render-free.yaml](../render-free.yaml). It pins the same image and uses one **Free** Web Service and one **Free** Render Postgres database. There is no service disk. PostgreSQL stores workflows, users, encrypted credentials and the WorkSync tables and queue while the database is active. Render keeps the generated encryption key in the service environment. Slack uses the container's temporary filesystem only for raw request bytes during signature verification. [Render's free n8n setup](https://render.com/docs/deploy-n8n)
+
+1. Commit and push the free Blueprint to your GitHub repository.
+2. In Render, open **New → Blueprint**, connect your repository, select branch **main** and set **Blueprint Path** to `render-free.yaml`.
+3. Verify the preview lists **worksync-n8n-free** and **worksync-postgres-free**, both on **Free**, with no persistent disk. Supply the same four owner fields described below. Then deploy. If your workspace already has a free PostgreSQL database, Render will block creation of a second one.
+4. Follow the rest of this guide using the free resource names. Skip the paid disk and backup checks. Configure Slack and Calendar first and use synthetic pilot data. Open the n8n URL and wait for `/healthz/readiness` to return HTTP 200 before trying Slack.
+
+Render sleeps the free web service after 15 minutes without inbound traffic. It can take about a minute to wake, so the first Slack command can miss Slack's three-second deadline. Scheduled jobs and Gmail polling stop while the service sleeps. Free Postgres has a 1 GB cap, no managed backups, and expires 30 days after creation. This setup is for a short pilot using test data. [Render Free limits](https://render.com/docs/free)
+
 ## 1. Before deploying
 
 1. Use your existing `VishalPandeyAntino/koyal-mail-bot` GitHub repository, or create an empty private repository using **GitHub → New repository**. Give the account that pushes and the Render GitHub App access to that repository. Keep `render.yaml` at its root beside the WorkSync folders.
