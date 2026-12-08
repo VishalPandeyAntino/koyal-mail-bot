@@ -251,6 +251,51 @@ test('workflow exports have unique node IDs and valid connection targets', () =>
   }
 });
 
+test('workflow deployment dependencies match the environment template and Data Table schema', () => {
+  const template = readFileSync(new URL('../.env.example', import.meta.url), 'utf8');
+  const keys = new Set(Array.from(template.matchAll(/^([A-Z0-9_]+)=/gm), (match) => match[1]));
+  const workflowEnvironment = new Set();
+  const tables = new Set();
+  const children = new Set();
+  const modules = new Set();
+  for (const workflow of Object.values(workflows)) {
+    assert.equal(workflow.settings.saveDataSuccessExecution, 'none');
+    assert.equal(workflow.settings.saveDataErrorExecution, 'none');
+    assert.equal(workflow.settings.saveManualExecutions, false);
+    assert.equal(workflow.settings.saveExecutionProgress, false);
+    for (const node of workflow.nodes) {
+      const { parameters } = node;
+      const encoded = JSON.stringify(parameters);
+      for (const [, key] of encoded.matchAll(/\$env\.([A-Z0-9_]+)/g)) {
+        assert.ok(keys.has(key), key + ' is missing from .env.example');
+        workflowEnvironment.add(key);
+      }
+      if (node.type.endsWith('.code')) {
+        for (const [, name] of parameters.jsCode.matchAll(/require\(['"]([^'"]+)['"]\)/g)) modules.add(name);
+      }
+      if (node.type.endsWith('.executeWorkflow')) children.add(parameters.workflowId.value);
+      if (node.type.endsWith('.dataTable')) {
+        const table = parameters.dataTableId.value;
+        assert.ok(Object.hasOwn(schema, table), table);
+        tables.add(table);
+        for (const column of Object.keys(parameters.columns?.value ?? {})) {
+          assert.ok(Object.hasOwn(schema[table], column), table + '.' + column);
+        }
+        for (const { keyName } of parameters.filters.conditions) {
+          assert.ok(keyName === 'id' || Object.hasOwn(schema[table], keyName), table + '.' + keyName);
+        }
+      }
+    }
+  }
+  assert.deepEqual(tables, new Set(Object.keys(schema)));
+  assert.deepEqual(modules, new Set(['crypto']));
+  assert.deepEqual(children, new Set([
+    '={{ $env.WORKSYNC_CALENDAR_WORKFLOW_ID }}', '={{ $env.WORKSYNC_GMAIL_WORKFLOW_ID }}',
+  ]));
+  assert.deepEqual(workflowEnvironment, new Set([...keys].filter((key) =>
+    key.startsWith('WORKSYNC_') || key === 'GENERIC_TIMEZONE')));
+});
+
 test('signed Slack ingress handles help, empty leave, stale signatures, wrong app and tampering', async () => {
   const sim = new Simulation();
   assert.match((await sim.command('/help', '')).body.text, /\/leave-status/);
@@ -496,4 +541,24 @@ test('dead-letter replay skips a plan superseded by a newer HR decision', async 
   assert.equal(oldApproval.outcome, 'SUPERSEDED');
   assert.equal(sim.events.size, 0);
   assert.deepEqual(sim.calendarWrites, ['POST', 'DELETE']);
+});
+
+test('Calendar refuses to update or delete an event owned by another request', async () => {
+  const sim = new Simulation();
+  const eventId = 'eventabcdef012345';
+  const requestId = 'WS-' + '1'.repeat(24);
+  const unrelatedEvent = {
+    id: eventId, summary: 'Another request',
+    start: { date: '2026-12-18' }, end: { date: '2026-12-19' },
+    extendedProperties: { private: { worksync_ref: 'WS-' + '2'.repeat(24) } },
+  };
+  sim.events.set(eventId, unrelatedEvent);
+  for (const action of ['UPSERT', 'DELETE']) {
+    await assert.rejects(sim.run('03', 'From request worker', [item({
+      action, id: eventId, reference: requestId,
+      summary: 'WorkSync request', start: '2026-12-15', end: '2026-12-16',
+    })]), /CALENDAR_OWNERSHIP_MISMATCH/);
+  }
+  assert.deepEqual(sim.events.get(eventId), unrelatedEvent);
+  assert.deepEqual(sim.calendarWrites, []);
 });

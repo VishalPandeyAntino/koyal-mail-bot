@@ -1,0 +1,120 @@
+# yaml-language-server: $schema=https://render.com/schema/render.yaml.json
+previews:
+  generation: "off"
+
+services:
+  - name: worksync-n8n
+    type: web
+    runtime: image
+    image:
+      url: docker.io/n8nio/n8n:2.50.8
+    plan: 1c-2g
+    region: singapore
+    numInstances: 1
+    healthCheckPath: /healthz/readiness
+    disk:
+      name: worksync-n8n-data
+      mountPath: /home/node
+      sizeGB: 1
+    envVars:
+      - key: PORT
+        value: "5678"
+      - key: N8N_PORT
+        value: "5678"
+      - key: N8N_LISTEN_ADDRESS
+        value: 0.0.0.0
+      - key: N8N_PROTOCOL
+        value: https
+      - key: N8N_PROXY_HOPS
+        value: "1"
+      - key: N8N_SECURE_COOKIE
+        value: "true"
+      - key: N8N_HOST
+        fromService:
+          name: worksync-n8n
+          type: web
+          envVarKey: RENDER_EXTERNAL_HOSTNAME
+      - key: N8N_WEBHOOK_URL
+        fromService:
+          name: worksync-n8n
+          type: web
+          envVarKey: RENDER_EXTERNAL_URL
+      - key: N8N_EDITOR_BASE_URL
+        fromService:
+          name: worksync-n8n
+          type: web
+          envVarKey: RENDER_EXTERNAL_URL
+      - key: TZ
+        value: Asia/Kolkata
+      - key: GENERIC_TIMEZONE
+        value: Asia/Kolkata
+      - key: N8N_ENCRYPTION_KEY
+        generateValue: true
+      - key: N8N_INSTANCE_OWNER_MANAGED_BY_ENV
+        value: "true"
+      - key: N8N_INSTANCE_OWNER_EMAIL
+        sync: false
+      - key: N8N_INSTANCE_OWNER_FIRST_NAME
+        sync: false
+      - key: N8N_INSTANCE_OWNER_LAST_NAME
+        sync: false
+      - key: N8N_INSTANCE_OWNER_PASSWORD_HASH
+        sync: false
+      - key: DB_TYPE
+        value: postgresdb
+      - key: DB_POSTGRESDB_HOST
+        fromDatabase:
+          name: worksync-postgres
+          property: host
+      - key: DB_POSTGRESDB_PORT
+        value: "5432"
+      - key: DB_POSTGRESDB_DATABASE
+        fromDatabase:
+          name: worksync-postgres
+          property: database
+      - key: DB_POSTGRESDB_USER
+        fromDatabase:
+          name: worksync-postgres
+          property: user
+      - key: DB_POSTGRESDB_PASSWORD
+        fromDatabase:
+          name: worksync-postgres
+          property: password
+      # Render's private Postgres endpoint uses a self-signed certificate.
+      - key: DB_POSTGRESDB_SSL_ENABLED
+        value: "true"
+      - key: DB_POSTGRESDB_SSL_REJECT_UNAUTHORIZED
+        value: "false"
+      - key: EXECUTIONS_MODE
+        value: regular
+      - key: N8N_DEFAULT_BINARY_DATA_MODE
+        value: filesystem
+      - key: N8N_RUNNERS_MODE
+        value: internal
+      - key: NODE_FUNCTION_ALLOW_BUILTIN
+        value: crypto
+      # WorkSync uses $env in trusted Code nodes and sub-workflow expressions.
+      - key: N8N_BLOCK_ENV_ACCESS_IN_NODE
+        value: "false"
+      - key: N8N_DIAGNOSTICS_ENABLED
+        value: "false"
+      - key: N8N_LOG_LEVEL
+        value: info
+      - key: EXECUTIONS_DATA_SAVE_ON_ERROR
+        value: none
+      - key: EXECUTIONS_DATA_SAVE_ON_SUCCESS
+        value: none
+      - key: EXECUTIONS_DATA_SAVE_ON_PROGRESS
+        value: "false"
+      - key: EXECUTIONS_DATA_SAVE_MANUAL_EXECUTIONS
+        value: "false"
+      - key: WORKSYNC_ALLOW_SELF_APPROVAL
+        value: "false"
+
+databases:
+  - name: worksync-postgres
+    plan: 0.1c-256mb
+    region: singapore
+    postgresMajorVersion: "17"
+    diskSizeGB: 5
+    ipAllowList: []
